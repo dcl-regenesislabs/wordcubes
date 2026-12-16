@@ -34,12 +34,12 @@ function harness(phone, canvas, opts = {}) {
   const netstats = { netMon, toggleNetMonitor: () => { if (netMon.allowed) netMon.open = !netMon.open } }
   const hud = loadTs('src/client/ui/hud.tsx', {
     '@dcl/sdk/react-ecs': react, '@dcl/sdk/ecs': { engine: { getEntitiesWith: () => currentGame ? [[0, currentGame]] : [] } },
-    '../../shared/schemas': {}, '../gamestate': { myState: () => currentGame || undefined, boardText: () => '' }, '../state': state, '../cubes': { heldLetter: () => '' },
+    '../../shared/schemas': {}, '../gamestate': { myState: () => currentGame || undefined, boardText: () => '' }, '../state': state, '../cubes': { heldLetter: () => opts.held || '' },
     '../netstats': netstats, '../tutorial': { startTutorial: () => tutorialStarts.push(true) },
     '../../ui/TutorialOverlay': { CubbyStrip: 'CubbyStrip', NameTab: 'NameTab', CartoonButton: 'CartoonButton', BUTTON_ASPECT: 2.6 },
     '../../config': config, '../../shared/messages': { room: { send: noop } },
     '../lobby': { returnToLobby: noop, gameLang: () => '' }, '../../shared/lang': loadTs('src/shared/lang.ts'),
-    '../i18n': { t: (key, args) => loadI18n().format('en', key, args, phone), uiLang: () => 'en', pickUiLang: noop }, './flags': { Flag: 'Flag' }, '../arena': {}, './platform': platform,
+    '../i18n': { t: (key, args) => loadI18n().format('en', key, args, phone), uiLang: () => 'en', pickUiLang: noop }, './flags': { Flag: 'Flag' }, '../arena': { clickSlot: opts.clickSlot }, './platform': platform,
     '../audio': { SFX: {}, playSfx: noop, onItems: noop, onProfileLoaded: noop, talkSfx: noop },
     './theme': theme, './debug': { dbg: { screen: 'game' }, debugWord: () => ({ answer: 'PARIS', question: 'Capital of France?' }) }, './rank': loadTs('src/client/ui/rank.ts', { '../../config': config }), '../ranktags': {}, '@dcl/sdk/players': {},
     '../../../assets/scene/entity-names': {}
@@ -72,7 +72,7 @@ for (const [name, canvas] of [['pixel ratio 1', undefined], ['a 2400x1080 phone 
       const bar = word.children[0]
       assert.equal(bar.props.dir, 'row', 'time and level | tiles | coins on one row')
       assert.equal(bar.props.width, L.panelW)
-      const clue = word.children[1]
+      const clue = word.children.at(-1)
       assert.equal(clue.type, 'Frame', 'the question sits on a cream panel under the bar, not as bare text over the world (#98)')
       assert.equal(clue.props.width, L.clueW, 'the question panel ends at the same right edge as the bar')
       assert.ok([].concat(clue.children)[0].props.fontSize >= h.platform.S(32), 'the question is as big as on desktop')
@@ -81,7 +81,7 @@ for (const [name, canvas] of [['pixel ratio 1', undefined], ['a 2400x1080 phone 
     // the longest clue in the bank (61 characters) keeps the panel in the top quarter of the screen
     const real = h.hud.WordPanel({ g: { ...longGame, length: 3, masked: '___', question: 'Ave que corre por el desierto, famosa en los dibujos animados' } })
     const Lr = h.module.hudLayout({ length: 3 })
-    assert.ok(Lr.top + Lr.barH + h.platform.S(6) + real.children[1].props.height <= Math.round(height * 0.3), 'the question panel stays near the top')
+    assert.ok(Lr.top + Lr.barH + h.platform.S(6) + real.children.at(-1).props.height <= Math.round(height * 0.3), 'the question panel stays near the top')
     assert.equal(h.hud.SidePanel({ g: longGame }), null, 'no side column on phones: the stats are in the bar')
     assert.equal(h.hud.ItemBar({ g: longGame }), null, 'phones open the items from a native button')
     const bottom = h.hud.BottomArea()
@@ -197,6 +197,65 @@ test('HUD renders do not mutate animation state or reset a vote; the system adva
   game.phase = 'playing'
   h.module.updateHud()
   assert.equal(h.hud.snapshot().myVote, null)
+})
+
+test('holding a cube expands the mobile word and keeps slot indices and feedback intact (#113)', () => {
+  for (const canvas of [undefined, { width: 2400, height: 1080, devicePixelRatio: 3, screenInsetArea: { left: 90, right: 60 } }]) {
+    const taps = []
+    const opts = { held: '', clickSlot: i => taps.push(i) }
+    const h = harness(true, canvas, opts)
+    const g = { ...longGame, masked: 'A_____________', hint: '_B____________' }
+    h.setGame(g)
+    const compact = h.module.hudLayout(g)
+    opts.held = 'B'
+    h.module.updateHud(0.1)
+    const halfway = h.module.hudLayout(g)
+    h.module.updateHud(0.1)
+    const wide = h.module.hudLayout(g)
+    assert.ok(halfway.tile > compact.tile && halfway.tile < wide.tile)
+    assert.ok(halfway.rowTop > compact.rowTop && halfway.rowTop < wide.rowTop)
+    assert.ok(halfway.rowRight < compact.rowRight && halfway.rowRight > wide.rowRight)
+    assert.equal(wide.rowRight, 0)
+    assert.ok(wide.tile > compact.tile * 2)
+    assert.ok(wide.rowW <= h.platform.view().w * 0.9)
+    const panel = h.hud.WordPanel({ g })
+    assert.equal(panel.props.pad.left, 0)
+    const row = panel.children[1]
+    for (const length of [5, 14]) {
+      const word = h.hud.WordPanel({ g: { ...g, length } })
+      const letters = word.children[1]
+      assert.equal(word.props.align, 'flex-end')
+      assert.equal(letters.props.uiTransform.justifyContent, 'flex-end')
+      assert.equal(letters.children.at(-1).props.margin.right, 0)
+      assert.equal(letters.children.at(-1).props.margin.left, wide.gap)
+    }
+    assert.equal(row.children.length, 14)
+    assert.equal(row.children[0].props.onClick, undefined)
+    assert.equal(row.children[1].props.letter, 'B')
+    assert.equal(row.children[13].props.size, wide.tile)
+    row.children[1].props.onClick()
+    row.children[13].props.onClick()
+    assert.deepEqual(taps, [1, 13])
+    assert.ok(h.module.Toast({ text: 'Holding B' }).props.pad.top > wide.top + wide.barH + wide.gap + wide.tile)
+    assert.equal(h.module.hudLayout({ ...g, phase: 'won' }).expanded, false)
+    h.state.cs.lockoutUntil = Date.now() + 10000
+    assert.equal(h.module.hudLayout(g).expanded, false)
+    h.state.cs.lockoutUntil = 0
+    opts.held = ''
+    h.module.updateHud(0.08)
+    const closing = h.module.hudLayout(g)
+    assert.equal(closing.tile, halfway.tile)
+    assert.equal(closing.rowTop, halfway.rowTop)
+    assert.equal(h.hud.WordPanel({ g }).children[1].children[1].props.onClick, undefined)
+    opts.held = 'B'
+    h.module.updateHud(0.04)
+    const reopening = h.module.hudLayout(g)
+    assert.ok(reopening.tile > closing.tile && reopening.tile < wide.tile)
+    opts.held = ''
+    h.module.updateHud(0.16)
+    assert.deepEqual(h.module.hudLayout(g), compact)
+  }
+  assert.equal(harness(false, undefined, { held: 'B' }).module.hudLayout(longGame).expanded, false)
 })
 
 test('mobile layout uses device insets and follows safe-area changes', () => {

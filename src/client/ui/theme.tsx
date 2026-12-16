@@ -319,7 +319,7 @@ export const LetterTile = (props: {
   flash?: Color4 | null
   onClick?: () => void // makes the tile a button (e.g. place the cube you hold)
   glow?: boolean // pulses the rim to show it can be pressed
-  margin?: number
+  margin?: Edges
   key?: string
 }) => {
   const k = props.pop ?? 1
@@ -332,7 +332,7 @@ export const LetterTile = (props: {
   const ink = props.state === 'locked' ? darken(own, 0.12) : c(1, 1, 1, 0.5)
   const showLetter = props.state !== 'empty' && props.letter !== '' && props.letter !== '_'
   return (
-    <UiEntity uiTransform={{ width: props.size, height: props.size, margin: { left: props.margin ?? 0, right: props.margin ?? 0 }, pointerFilter: 'none' }}>
+    <UiEntity uiTransform={{ width: props.size, height: props.size, margin: props.margin, pointerFilter: 'none' }}>
       <UiEntity
         uiTransform={{
           positionType: 'absolute',
