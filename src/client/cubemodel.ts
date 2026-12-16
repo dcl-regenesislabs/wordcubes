@@ -13,6 +13,7 @@ export function addCubeModel(cube: Entity, letter: string) {
   Transform.create(model, { parent: cube }) // the cube already carries CUBE_SCALE
   GltfContainer.create(model, { src: modelFor(letter), invisibleMeshesCollisionMask: 0, visibleMeshesCollisionMask: 0 })
   models.set(cube, model)
+  return model
 }
 
 export function removeCubeModel(cube: Entity) {
@@ -22,7 +23,7 @@ export function removeCubeModel(cube: Entity) {
   models.delete(cube)
 }
 
-/** Hide the real cube while a copy draws it (a predicted push, a fall, a smoothed glide), or show it again. */
+/** Hide the real cube while a copy draws it (a predicted push or a smoothed glide), or show it again. */
 export function setCubeHidden(cube: Entity, hidden: boolean) {
   const model = models.get(cube)
   if (model === undefined) return

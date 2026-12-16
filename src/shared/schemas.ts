@@ -43,6 +43,7 @@ export const GameState = engine.defineComponent('wc:GameState', {
   heartbeat: Schemas.Int64,
   // Server time (ms) when the start countdown on this game's pad ends, 0 when none runs. Written once, when a player
   // presses Start game; every client counts down to it on its own clock (serverNow) and the players still on the pad then enter.
+  introUntil: Schemas.Int64, // end of the opening shot in server ms, zero outside a shared start
   startAt: Schemas.Int64
 })
 

@@ -41,7 +41,7 @@ import { createWorld, addBody, removeBody, setPushers, step } from '../sim/physi
 import type { Body, Pusher } from '../sim/physics'
 import { cs } from './state'
 import { PRACTICE_GAME } from '../shared/tutorial'
-import { dropAge } from './gamestate'
+import { dropAge, introRemaining } from './gamestate'
 import { setCubeHidden } from './cubemodel'
 
 const POOL_Y = -40 // pooled copies wait hidden, underground
@@ -265,6 +265,7 @@ export function predictSystem(dt: number) {
   // every player pushes: you with your real position, the others where their avatar is drawn on this screen
   const pushers = playerPushers(dt, pp)
 
+  const intro = introRemaining() > 0
   // 1. mirror the free cubes around the players into the local world
   const r2 = C.PREDICT_RADIUS * C.PREDICT_RADIUS
   const rOut = C.PREDICT_RADIUS + 1
@@ -273,7 +274,7 @@ export function predictSystem(dt: number) {
   for (const [entity, data, tr] of engine.getEntitiesWith(CubeData, Transform)) {
     const l = locals.get(entity)
     // a fresh pile's cube still playing its fall (cubes.ts) is not pushed until it lands
-    if (data.mode !== 'free' || data.game !== cs.game || dropAge(data.id, data.born) !== null) {
+    if (data.mode !== 'free' || data.game !== cs.game || intro || dropAge(data.id, data.born) !== null) {
       if (l) forget(entity, l) // grabbed, thrown or placed: the server and cubes.ts take it from here
       continue
     }

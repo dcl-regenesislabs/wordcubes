@@ -9,7 +9,7 @@ const heaps = (() => {
   return loadTs('src/server/heaps.ts', { '../config': config, '../shared/world': world, '../sim/physics': loadTs('src/sim/physics.ts') })
 })()
 
-function harness() {
+function harness(autoEnter = true) {
   const config = loadTs('src/config.ts')
   const noop = () => {}
   function component() {
@@ -86,7 +86,7 @@ function harness() {
   PlayerIdentityData.create(1, { address: 'alice' })
   AvatarBase.create(1, { name: 'Alice' })
   const send = (name, data = {}, from = 'alice') => handlers.get(name)(data, { from })
-  send('enter', { game: 0 }) // alice takes a seat in game 0 (the player stands in its arena)
+  if (autoEnter) send('enter', { game: 0 }) // alice takes a seat in game 0 (the player stands in its arena)
   const grab = cube => {
     Transform.get(1).position = Vector3.create(cube.body.x, cube.body.y, cube.body.z)
     send('grab', { cubeId: cube.id })
@@ -864,4 +864,43 @@ test('server only persists the local tutorial completion flag, with no practice 
   assert.equal(h.profiles.profileOf('alice').settings.tutorialComplete,true)
   assert.equal(h.server.games.length,before)
   assert.ok(h.sent.filter(m=>m.name==='profile').some(m=>JSON.parse(m.data.settings).tutorialComplete===true))
+})
+
+test('opening shot sends resting poses but pauses pushes, moves, grabs and the round timer', () => {
+  const h = harness(false)
+  const game = h.server.games[0]
+  const state = () => h.GameState.get(game.stateEntity)
+  const realNow = Date.now
+  let now = realNow()
+  Date.now = () => now
+  try {
+    h.send('start', { game: 0 })
+    now = Number(state().startAt)
+    h.send('enter', { game: 0 })
+    const end = Number(state().introUntil)
+    assert.equal(end, now + Math.ceil(h.config.INTRO_SECONDS * 1000))
+    const timer = state().timeLeft
+    const cube = [...game.cubes.values()].find(c => c.body.y < 1)
+    h.grab(cube)
+    assert.equal(cube.mode, 'free')
+    cube.body.asleep = false
+    cube.body.vx = 2
+    const x = cube.body.x
+    for (let i = 0; i < 90; i++) game.tick(1 / 30)
+    assert.equal(cube.body.x, x)
+    assert.equal(state().timeLeft, timer)
+    assert.ok(h.sent.some(m => m.name === 'cubeState' && Number(m.data.born) === now))
+    assert.ok(!h.sent.some(m => m.name === 'cubeMoves'))
+    h.send('cubeSync')
+    assert.ok(h.sent.some(m => m.name === 'cubeState' && m.data.full))
+    now = end
+    h.grab(cube)
+    assert.equal(cube.mode, 'held')
+    for (let i = 0; i < 35; i++) game.tick(1 / 30)
+    assert.ok(state().timeLeft < timer)
+    h.send('enter', { game: 0 }, 'bob')
+    assert.equal(Number(state().introUntil), end)
+  } finally {
+    Date.now = realNow
+  }
 })

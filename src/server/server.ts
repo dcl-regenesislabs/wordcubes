@@ -318,6 +318,7 @@ export function initServer() {
       hint: '',
       hintCost: C.HINT_BASE_COST,
       heartbeat: Date.now(),
+      introUntil: 0,
       startAt: 0
     })
     syncEntity(stateEntity, [GameState.componentId], 10 + i)

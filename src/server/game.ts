@@ -287,7 +287,10 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   function startPile(letters: { letter: string; breakReward: boolean }[]) {
     const o = envOrigin(index)
     const spots = takeHeap()
-    const born = Date.now()
+    const state = GameState.get(stateEntity)
+    const opening = round === 1 && Number(state.startAt) > 0 && !Number(state.introUntil)
+    const born = opening ? Math.max(Date.now(), Number(state.startAt)) : Date.now()
+    if (opening) GameState.getMutable(stateEntity).introUntil = born + Math.ceil(C.INTRO_SECONDS * 1000)
     letters.forEach(({ letter, breakReward }, i) => {
       const spot = spots[i]
       if (!spot) return spawnInHeap(letter, breakReward) // more letters than the heap has spots
@@ -843,6 +846,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     active = false
     lang = 'en'
     const g = GameState.getMutable(stateEntity)
+    g.introUntil = 0
     g.lang = '' // idle: the next Start game picks again
     g.question = ''
     g.timeLeft = 0
@@ -863,11 +867,16 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   // ---------- main loop ----------
 
   function tick(dt: number) {
-    tickGame(dt)
-    net.flush(dt)
+    const intro = active && openingShot()
+    tickGame(dt, intro)
+    net.flush(dt, intro)
   }
 
-  function tickGame(dt: number) {
+  function openingShot() {
+    return Number(GameState.get(stateEntity).introUntil) > Date.now()
+  }
+
+  function tickGame(dt: number, intro: boolean) {
     clock += dt
 
     // seats: an unclaimed seat expires; a player who stays out of the arena loses theirs
@@ -897,6 +906,9 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
       return
     }
     emptyFor = 0
+
+    // Keep seat expiry and net.flush running, but leave the pile and round clock untouched during the shot.
+    if (intro) return
 
     // players shove cubes (PusherTracker: same speed smoothing + lookahead as the clients' prediction)
     const pushers: Pusher[] = []
@@ -1041,6 +1053,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     hasSeat: (addr: string) => seats.has(addr),
     handle(name: string, addr: string, data: any) {
       if (!active || !seats.has(addr)) return
+      if (name !== 'cubeSync' && openingShot()) return
       switch (name) {
         case 'grab': return on_grab(data, addr)
         case 'place': return on_place(data, addr)

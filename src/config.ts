@@ -128,6 +128,10 @@ export const VOTE_SECONDS = 12 // how long the Easier / Same / Harder vote stays
 
 // Physics
 export const GRAVITY = -14
+// Two diminishing, ballistic rebounds. All opening cubes unlock together after the longest possible drop.
+export const DROP_BOUNCES = [0.58, 0.28]
+export const DROP_BOUNCE_SECONDS = DROP_BOUNCES.reduce((a, b) => a + b, 0)
+export const INTRO_SECONDS = DROP_SPREAD + Math.sqrt(2 * SPAWN_MAX_Y / -GRAVITY) + DROP_BOUNCE_SECONDS
 export const RESTITUTION = 0.35
 export const FLOOR_FRICTION = 2.5 // 1/s horizontal damping when grounded
 export const AIR_DRAG = 0.1

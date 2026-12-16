@@ -29,7 +29,8 @@ import { takeUndone } from './cubenet'
 import { cs } from './state'
 import { SFX, playSfx } from './audio'
 import { isPredicted } from './predict'
-import { trackServerClock, dropAge, dropPlan } from './gamestate'
+import { trackServerClock, dropAge, dropOffset, introRemaining } from './gamestate'
+import { updateIntroCamera } from './intro'
 import { addCubeModel, removeCubeModel, setCubeHidden } from './cubemodel'
 
 interface ClientCube {
@@ -51,7 +52,8 @@ interface ClientCube {
   // cube is drawn as a predicted copy (the copy carries its own click) so there is never a second, invisible target.
   hit: Entity
   hitOn: boolean
-  fall: Entity | null // copy playing a fresh pile's fall (the real cube is hidden and not clickable until it lands)
+  model: Entity
+  falling: boolean
   tossVel: Vector3 | null // thrown away (F): the copy's launch speed, set at the release
 }
 
@@ -234,7 +236,7 @@ function smoothFree(entity: Entity, c: ClientCube, dt: number) {
 // A cube of the game you play in (built from the server's messages, cubenet.ts): give it its model (cubemodel.ts) and a
 // click target.
 function adopt(entity: Entity, letter: string, id: number): ClientCube {
-  addCubeModel(entity, letter)
+  const model = addCubeModel(entity, letter)
   const hit = engine.addEntity()
   // Child of the cube: the GLB's collider is a 0.5 m box, the parent already carries CUBE_SCALE.
   Transform.create(hit, { parent: entity, scale: Vector3.create(0.5, 0.5, 0.5) })
@@ -243,44 +245,24 @@ function adopt(entity: Entity, letter: string, id: number): ClientCube {
     { entity: hit, opts: { button: InputAction.IA_POINTER, hoverText: t('hover.grab', { letter: letterArg(letter) }), maxDistance: cs.game === PRACTICE_GAME ? 6 : C.PICKUP_DISTANCE } },
     () => grabCube(id)
   )
-  return { mode: 'free', holder: '', slot: -1, letter, proxy: null, t: 0, from: Vector3.Zero(), length: wordLength, lastPos: null, vel: Vector3.Zero(), sinceSnap: 0, idle: 0, smooth: null, hit, hitOn: true, fall: null, tossVel: null }
+  return { mode: 'free', holder: '', slot: -1, letter, proxy: null, t: 0, from: Vector3.Zero(), length: wordLength, lastPos: null, vel: Vector3.Zero(), sinceSnap: 0, idle: 0, smooth: null, hit, hitOn: true, model, falling: false, tossVel: null }
 }
 
-// A fresh pile: the server created it already at rest, so this client plays the fall itself. A copy drops from the
-// spawn height onto the spot the server put the cube (the same spot for everyone), then the real cube takes over.
-function drawFall(entity: Entity, c: ClientCube, id: number, age: number) {
-  if (!c.fall) {
-    c.fall = makeProxy(c.letter)
-    setCubeHidden(entity, true)
-  }
-  const rest = Transform.get(entity)
-  const plan = dropPlan(id)
-  const t = Transform.getMutable(c.fall)
-  if (age < plan.delay) {
-    t.scale = Vector3.Zero() // not dropped yet
-    return
-  }
-  const k = age - plan.delay
-  const y = Math.max(rest.position.y, rest.position.y + plan.height + 0.5 * C.GRAVITY * k * k)
-  t.position = Vector3.create(rest.position.x, y, rest.position.z)
-  t.rotation = rest.rotation
-  t.scale = Vector3.scale(Vector3.One(), C.CUBE_SCALE)
-}
-
-function endFall(entity: Entity, c: ClientCube, alive: boolean) {
-  if (!c.fall) return
-  engine.removeEntity(c.fall)
-  c.fall = null
-  if (alive) setCubeHidden(entity, false)
+// Animate only the visual child. Its parent stays at the network pose and already carries CUBE_SCALE.
+function drawFall(c: ClientCube, id: number, age: number | null) {
+  if (age === null && !c.falling) return
+  c.falling = age !== null
+  const offset = age === null ? 0 : dropOffset(id, age)
+  const t = Transform.getMutable(c.model)
+  t.position.y = (offset ?? 0) / C.CUBE_SCALE
+  t.scale = offset === null ? Vector3.Zero() : Vector3.One()
 }
 
 // Drop everything this client added for a cube: it was removed, or it belongs to a game you are not in (any more).
-// `alive` = the cube entity still exists.
-function forgetCube(entity: Entity, c: ClientCube, alive: boolean) {
+function forgetCube(entity: Entity, c: ClientCube) {
   if (c.mode === 'held' && c.holder === cs.myAddress) stopHoldEmote()
   if (c.smooth) engine.removeEntity(c.smooth)
   dropProxy(c)
-  endFall(entity, c, alive)
   pointerEventsSystem.removeOnPointerDown(c.hit)
   engine.removeEntity(c.hit)
   removeCubeModel(entity)
@@ -322,12 +304,15 @@ function landTime(h: number, vy: number): number {
 
 export function cubesSystem(dt: number) {
   trackServerClock()
+  const remaining = introRemaining()
+  const intro = remaining > 0
+  updateIntroCamera(remaining)
   const seen = new Set<Entity>()
   for (const [entity, data] of engine.getEntitiesWith(CubeData)) {
     let c = known.get(entity)
     // Cubes of other games get no model, no click target and no bookkeeping: you only load the game you play in.
     if (data.game !== cs.game) {
-      if (c) forgetCube(entity, c, true)
+      if (c) forgetCube(entity, c)
       continue
     }
     seen.add(entity)
@@ -337,12 +322,11 @@ export function cubesSystem(dt: number) {
     }
     if (data.mode !== c.mode || data.holder !== c.holder || data.slot !== c.slot) enterMode(entity, c, data.mode, data.holder, data.slot, takeUndone(data.id))
     const age = c.mode === 'free' ? dropAge(data.id, data.born) : null
-    if (age !== null) drawFall(entity, c, data.id, age)
-    else endFall(entity, c, true)
+    drawFall(c, data.id, age)
 
     c.t += dt
     const predicted = isPredicted(entity)
-    const hitOn = c.mode === 'free' && !predicted && !c.fall
+    const hitOn = c.mode === 'free' && !predicted && !c.falling && !intro
     if (hitOn !== c.hitOn) {
       c.hitOn = hitOn
       // Remove the collider rather than setBox(CL_NONE): setBox drops a 0 mask, and a MeshCollider without a mask
@@ -350,7 +334,7 @@ export function cubesSystem(dt: number) {
       if (hitOn) MeshCollider.setBox(c.hit, ColliderLayer.CL_POINTER)
       else MeshCollider.deleteFrom(c.hit)
     }
-    if (c.mode === 'free' && C.SMOOTH_FREE_CUBES && !predicted) smoothFree(entity, c, dt)
+    if (c.mode === 'free' && C.SMOOTH_FREE_CUBES && !predicted && !c.falling && !intro) smoothFree(entity, c, dt)
     if (c.mode === 'tossing' && c.proxy) drawToss(c)
     if (c.mode === 'flying' && c.proxy) {
       const delay = C.THROW_RELEASE_DELAY
@@ -372,5 +356,5 @@ export function cubesSystem(dt: number) {
   }
 
   // cubes the server removed
-  for (const [entity, c] of Array.from(known.entries())) if (!seen.has(entity)) forgetCube(entity, c, false)
+  for (const [entity, c] of Array.from(known.entries())) if (!seen.has(entity)) forgetCube(entity, c)
 }
