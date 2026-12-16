@@ -94,3 +94,76 @@ test('the local shot releases input and camera on completion or early exit and s
     assert.equal(cs.introOpacity, null)
   }
 })
+
+test('opening physics staggers the rain, bounces, spins and scatters cubes without networking', () => {
+  const physics = loadTs('src/sim/physics.ts')
+  const world = loadTs('src/shared/world.ts', { '../config': config, './env': {} })
+  const { IntroPile } = loadTs('src/client/introPile.ts', {
+    '../config': config, '../shared/world': world, '../sim/physics': physics
+  })
+  const pile = new IntroPile(0)
+  const ids = Array.from({ length: config.CUBES_PER_ROUND }, (_, i) => 5000 + i)
+  pile.advance(1 / 30)
+  assert.equal(ids.filter(id => pile.pose(id)).length, 40)
+  pile.advance(5)
+  assert.equal(ids.filter(id => pile.pose(id)).length, 160, 'a long frame costs at most three physics steps')
+  for (let i = 0; i < 4; i++) pile.advance(1 / 30)
+  const start = ids.map(id => pile.pose(id))
+  assert.ok(start.every(Boolean))
+  let previous = start
+  const rebounds = new Set()
+  for (let i = 0; i < 80; i++) {
+    pile.advance(1 / 30)
+    const poses = ids.map(id => pile.pose(id))
+    poses.forEach((p, j) => {
+      if (p.y > previous[j].y + 0.02) rebounds.add(j)
+    })
+    previous = poses
+  }
+  assert.ok(rebounds.size > 50)
+  assert.ok(previous.some((p, i) => Math.abs(p.yaw - start[i].yaw) > 0.1))
+  assert.ok(previous.some((p, i) => Math.hypot(p.x - start[i].x, p.z - start[i].z) > 0.5))
+  for (let i = ids.length - 1; i >= 0; i--) assert.deepEqual(pile.pose(ids[i]), previous[i])
+})
+
+test('only the letter model moves during the shot and it reattaches at blackout', () => {
+  const cs = { game: 1 }
+  const cube = { id: 7, game: 1, letter: 'A', mode: 'free', holder: '', slot: -1, born: 1000 }
+  const origin = { x: 100, y: 20, z: 0 }
+  let model = { parent: 12 }
+  let remaining = 3
+  const noop = () => {}
+  const { cubesSystem } = loadTs('src/client/cubes.ts', {
+    '@dcl/sdk/ecs': {
+      engine: { RootEntity: 0, getEntitiesWith: () => [[12, cube]], addEntity: () => 14 },
+      Transform: {
+        create: noop,
+        getMutable: e => { assert.equal(e, 13); return model },
+        createOrReplace: (e, value) => { assert.equal(e, 13); model = value }
+      },
+      MeshCollider: { setBox: noop, deleteFrom: noop }, ColliderLayer: {}, InputAction: {},
+      pointerEventsSystem: { onPointerDown: noop }
+    },
+    '@dcl/sdk/math': {
+      Vector3: { create: (x, y, z) => ({ x, y, z }), Zero: noop, One: noop, scale: (_, n) => n },
+      Quaternion: { fromEulerDegrees: (_, yaw) => yaw }
+    },
+    '../config': config, '../shared/tutorial': {}, './i18n': { t: noop }, '../shared/i18n': { letterArg: noop },
+    '../shared/schemas': {}, '../shared/messages': {}, './arena': {}, '../shared/env': { envOrigin: () => origin },
+    './emotes': {}, './actions': {}, './cubenet': {}, './state': { cs }, './audio': {}, './predict': { isPredicted: () => false },
+    './gamestate': { trackServerClock: noop, introRemaining: () => remaining, dropAge: () => null },
+    './intro': { updateIntroCamera: t => t > 0.55 },
+    './introPile': { IntroPile: class { advance() {} pose() { return { x: 5, y: 8, z: 1, yaw: Math.PI } } } },
+    './cubemodel': { addCubeModel: () => 13 }
+  })
+  cubesSystem(1 / 30)
+  assert.equal(model.parent, 0)
+  assert.deepEqual(model.position, { x: 105, y: 28, z: 1 })
+  assert.equal(model.rotation, 180)
+  remaining = 0.55
+  cubesSystem(1 / 30)
+  assert.deepEqual({ ...model }, { parent: 12 })
+  remaining = 0
+  cubesSystem(1 / 30)
+  assert.equal(model.parent, 12)
+})
