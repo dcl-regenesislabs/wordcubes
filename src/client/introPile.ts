@@ -13,7 +13,6 @@ type Pose = Pick<Body, 'x' | 'y' | 'z' | 'yaw'>
 
 export class IntroPile {
   private world = createWorld(worldParams())
-  private slots = new Map<number, number>()
   private previous: Pose[] = []
   private accumulator = 0
 
@@ -44,15 +43,12 @@ export class IntroPile {
     }
   }
 
-  // Cube records can arrive in several packets. Bind each letter once, independent of subsequent ECS iteration order.
-  pose(id: number): Pose | undefined {
-    let i = this.slots.get(id)
-    if (i === undefined) {
-      i = this.slots.size
-      this.slots.set(id, i)
-    }
+  get count() {
+    return this.world.bodies.length
+  }
+
+  pose(i: number): Pose {
     const b = this.world.bodies[i]
-    if (!b) return undefined
     const p = this.previous[i]
     const k = this.accumulator / STEP
     return {

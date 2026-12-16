@@ -8,7 +8,6 @@ import { CubeData, GameState, PlayerRanks } from '../shared/schemas'
 import { Storage } from '@dcl/sdk/server'
 import { players, giveCoins, sendProfile } from './common'
 import { createGame } from './game'
-import { prepareHeaps, heapTick } from './heaps'
 import { toLang, LANGS } from '../shared/lang'
 import { say } from './say'
 import type { Args } from '../shared/i18n'
@@ -205,7 +204,6 @@ function init() {
 function serverSystem(dt: number) {
   clock += dt
   const t0 = Date.now()
-  heapTick() // the ready-made cube heaps after the first, a little at a time
   for (const g of games) g.tick(dt)
   if (C.NET_STATS) recordTick(dt, Date.now() - t0)
 
@@ -292,7 +290,6 @@ function clearStaleEntities() {
 
 export function initServer() {
   clearStaleEntities()
-  prepareHeaps() // the first cube heap, before anyone can start a game
   for (let i = 0; i < C.GAME_COUNT; i++) {
     const stateEntity = engine.addEntity()
     GameState.create(stateEntity, {

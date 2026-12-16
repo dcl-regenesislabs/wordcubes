@@ -33,7 +33,7 @@ export interface CubeSync {
   changed(cube: NetCube): void
   moved(cube: NetCube): void
   removed(id: number): void
-  flush(dt: number, intro?: boolean): void
+  flush(dt: number): void
   sendFull(to: string): void
   /** DEV ONLY (NET_STATS): cube messages sent in the last second: deliveries and approximate bytes */
   sent(): { n: number; b: number }
@@ -137,7 +137,7 @@ export function createCubeSync(game: number, opts: { members: () => string[]; cu
       moved.delete(id)
       gone.push(id)
     },
-    flush(dt, intro = false) {
+    flush(dt) {
       const to = opts.members()
       if (to.length === 0) {
         // nobody to tell: whoever sits down next asks for the full state
@@ -152,8 +152,6 @@ export function createCubeSync(game: number, opts: { members: () => string[]; cu
         sendState(to, list, gone.splice(0), false, 0)
         dirty.clear()
       }
-      // The initial state already contains every resting pose. No refresh packets during the local shot.
-      if (intro) return
       moveAcc += dt
       if (moveAcc < C.MOVE_SEND_INTERVAL) return
       moveAcc = 0

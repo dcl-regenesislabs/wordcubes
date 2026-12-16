@@ -2,12 +2,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs, loadI18n } = require('./load-ts.cjs')
 
-// The ready-made cube heaps are pure data: settle them once for every harness (each takes a few hundred ms).
-const heaps = (() => {
-  const config = loadTs('src/config.ts')
-  const world = loadTs('src/shared/world.ts', { '../config': config, './env': {} })
-  return loadTs('src/server/heaps.ts', { '../config': config, '../shared/world': world, '../sim/physics': loadTs('src/sim/physics.ts') })
-})()
+const heaps = loadTs('src/server/heaps.ts', { '../config': loadTs('src/config.ts') })
 
 function harness(autoEnter = true) {
   const config = loadTs('src/config.ts')
@@ -530,11 +525,7 @@ test('a new pile is created at once from a ready-made heap: at rest, marked for 
   const g = h.server.games[0]
   const cubes = [...g.cubes.values()]
   assert.equal(cubes.length, h.config.CUBES_PER_ROUND, 'the whole pile exists as soon as the round starts')
-  // The heap is random: now and then a cube or two was still sliding when its settle time ran out. Those are created
-  // awake and keep being sent until they stop, like any moving cube; everything else needs no transform after its create.
-  const awake = cubes.filter((c) => !c.body.asleep)
-  assert.ok(awake.length <= 5, `created at rest (${awake.length} still moving)`)
-  assert.ok(cubes.every((c) => c.sentAsleep === c.body.asleep), 'only the moving ones are sent again')
+  assert.ok(cubes.every(c => c.body.asleep && c.sentAsleep), 'every cube starts asleep')
   const born = cubes.map((c) => h.server.testing.cubeData(c.entity).born)
   assert.ok(born.every((b) => b > 0 && b === born[0]), 'one birth time for the pile')
   // one sim step moves nothing that rests: the heap's spots are a real resting state, not just positions
@@ -552,7 +543,7 @@ test('turned and mirrored heaps stay inside the arena, off the platform and with
     assert.equal(spots.length, config.CUBES_PER_ROUND)
     for (const p of spots) {
       const r = Math.hypot(p.x, p.z)
-      assert.ok(r < config.ARENA_RADIUS, `inside the wall (r ${r.toFixed(2)})`)
+      assert.ok(r + config.PLAYER_RADIUS + config.CUBE_RADIUS < config.GAME_SPAWN_RADIUS, `inside the wall (r ${r.toFixed(2)})`)
       assert.ok(p.y >= config.FLOOR_Y + h - 0.1, 'not under the floor')
       assert.ok(r > config.STAGE_RADIUS || p.y >= config.STAGE_TOP + h - 0.1, 'not inside the platform')
     }
@@ -566,7 +557,7 @@ test('turned and mirrored heaps stay inside the arena, off the platform and with
       const overlap = Math.min(...axes.map(([ux, uz]) => ext(a.yaw, ux, uz) + ext(b.yaw, ux, uz) - Math.abs((b.x - a.x) * ux + (b.z - a.z) * uz)))
       if (overlap > 0.05) deep++
     }
-    assert.ok(deep <= 2, `${deep} overlapping pairs`)
+    assert.ok(deep === 0, `${deep} overlapping pairs`)
   }
 })
 
@@ -889,10 +880,15 @@ test('opening shot sends resting poses but pauses pushes, moves, grabs and the r
     for (let i = 0; i < 90; i++) game.tick(1 / 30)
     assert.equal(cube.body.x, x)
     assert.equal(state().timeLeft, timer)
-    assert.ok(h.sent.some(m => m.name === 'cubeState' && Number(m.data.born) === now))
+    assert.ok(!h.sent.some(m => m.name === 'cubeState'), 'no duplicate delta before the initial snapshot')
     assert.ok(!h.sent.some(m => m.name === 'cubeMoves'))
     h.send('cubeSync')
-    assert.ok(h.sent.some(m => m.name === 'cubeState' && m.data.full))
+    const snapshot = () => h.sent.filter(m => m.name === 'cubeState' && m.data.full)
+    const first = snapshot()
+    assert.ok(first.length && first.every(m => Number(m.data.born) === 0), 'no drop animation on gameplay cubes')
+    h.send('enter', { game: 0 }, 'bob')
+    h.send('cubeSync', {}, 'bob')
+    assert.deepEqual(snapshot().slice(first.length).map(m => m.data), first.map(m => m.data), 'same resting poses for both players')
     now = end
     h.grab(cube)
     assert.equal(cube.mode, 'held')

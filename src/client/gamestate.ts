@@ -65,7 +65,7 @@ export function dropAge(id: number, born: number): number | null {
   const now = serverNow()
   if (!born || now === null) return null
   const age = (now - Number(born)) / 1000
-  if (age >= C.INTRO_SECONDS) return null
+  if (age >= C.MAX_DROP_SECONDS) return null
   const plan = dropPlan(id)
   return age < plan.delay + plan.fall + C.DROP_BOUNCE_SECONDS ? Math.max(0, age) : null
 }

@@ -33,8 +33,8 @@ test('clients sample two diminishing bounces and reach the synced pose even afte
       const smaller = b.dropOffset(id, impact + first + second / 2)
       assert.ok(peak > smaller && smaller > 0)
       assert.equal(peak, b.dropOffset(id, impact + first / 2))
-      assert.ok(impact + first + second <= config.INTRO_SECONDS)
-      assert.equal(a.dropOffset(id, config.INTRO_SECONDS), 0)
+      assert.ok(impact + first + second <= config.MAX_DROP_SECONDS)
+      assert.equal(a.dropOffset(id, config.MAX_DROP_SECONDS), 0)
     }
     assert.ok(a.introRemaining() > 0)
     now = game.introUntil
@@ -102,11 +102,11 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
     '../config': config, '../shared/world': world, '../sim/physics': physics
   })
   const pile = new IntroPile(0)
-  const ids = Array.from({ length: config.CUBES_PER_ROUND }, (_, i) => 5000 + i)
+  const ids = Array.from({ length: config.CUBES_PER_ROUND }, (_, i) => i)
   pile.advance(1 / 30)
-  assert.equal(ids.filter(id => pile.pose(id)).length, 40)
+  assert.equal(pile.count, 40)
   pile.advance(5)
-  assert.equal(ids.filter(id => pile.pose(id)).length, 160, 'a long frame costs at most three physics steps')
+  assert.equal(pile.count, 160, 'a long frame costs at most three physics steps')
   for (let i = 0; i < 4; i++) pile.advance(1 / 30)
   const start = ids.map(id => pile.pose(id))
   assert.ok(start.every(Boolean))
@@ -126,44 +126,41 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
   for (let i = ids.length - 1; i >= 0; i--) assert.deepEqual(pile.pose(ids[i]), previous[i])
 })
 
-test('only the letter model moves during the shot and it reattaches at blackout', () => {
-  const cs = { game: 1 }
-  const cube = { id: 7, game: 1, letter: 'A', mode: 'free', holder: '', slot: -1, born: 1000 }
-  const origin = { x: 100, y: 20, z: 0 }
-  let model = { parent: 12 }
-  let remaining = 3
-  const noop = () => {}
-  const { cubesSystem } = loadTs('src/client/cubes.ts', {
+test('the entire shot plays without a single game cube and disposes all props under black', () => {
+  const physics = loadTs('src/sim/physics.ts')
+  const world = loadTs('src/shared/world.ts', { '../config': config, './env': {} })
+  const introPile = loadTs('src/client/introPile.ts', {
+    '../config': config, '../shared/world': world, '../sim/physics': physics
+  })
+  let next = 0
+  const models = new Map()
+  const transforms = new Map()
+  const { drawIntroPile } = loadTs('src/client/introProps.ts', {
     '@dcl/sdk/ecs': {
-      engine: { RootEntity: 0, getEntitiesWith: () => [[12, cube]], addEntity: () => 14 },
-      Transform: {
-        create: noop,
-        getMutable: e => { assert.equal(e, 13); return model },
-        createOrReplace: (e, value) => { assert.equal(e, 13); model = value }
-      },
-      MeshCollider: { setBox: noop, deleteFrom: noop }, ColliderLayer: {}, InputAction: {},
-      pointerEventsSystem: { onPointerDown: noop }
+      engine: { addEntity: () => ++next, removeEntity: e => { models.delete(e); transforms.delete(e) } },
+      Transform: { create: (e, t) => transforms.set(e, t), getMutable: e => transforms.get(e) },
+      GltfContainer: { create: (e, g) => models.set(e, g) }
     },
     '@dcl/sdk/math': {
-      Vector3: { create: (x, y, z) => ({ x, y, z }), Zero: noop, One: noop, scale: (_, n) => n },
+      Vector3: { create: (x, y, z) => ({ x, y, z }), One: () => ({}), scale: (_, n) => n },
       Quaternion: { fromEulerDegrees: (_, yaw) => yaw }
     },
-    '../config': config, '../shared/tutorial': {}, './i18n': { t: noop }, '../shared/i18n': { letterArg: noop },
-    '../shared/schemas': {}, '../shared/messages': {}, './arena': {}, '../shared/env': { envOrigin: () => origin },
-    './emotes': {}, './actions': {}, './cubenet': {}, './state': { cs }, './audio': {}, './predict': { isPredicted: () => false },
-    './gamestate': { trackServerClock: noop, introRemaining: () => remaining, dropAge: () => null },
-    './intro': { updateIntroCamera: t => t > 0.55 },
-    './introPile': { IntroPile: class { advance() {} pose() { return { x: 5, y: 8, z: 1, yaw: Math.PI } } } },
-    './cubemodel': { addCubeModel: () => 13 }
+    '../config': config, '../shared/env': { envOrigin: () => ({ x: 100, y: 20, z: 0 }) },
+    '../shared/lang': loadTs('src/shared/lang.ts'), '../shared/schemas': { modelFor: letter => letter },
+    './introPile': introPile
   })
-  cubesSystem(1 / 30)
-  assert.equal(model.parent, 0)
-  assert.deepEqual(model.position, { x: 105, y: 28, z: 1 })
-  assert.equal(model.rotation, 180)
-  remaining = 0.55
-  cubesSystem(1 / 30)
-  assert.deepEqual({ ...model }, { parent: 12 })
-  remaining = 0
-  cubesSystem(1 / 30)
-  assert.equal(model.parent, 12)
+  for (let i = 0; i < 8; i++) drawIntroPile(1, 1 / 30)
+  assert.equal(models.size, config.CUBES_PER_ROUND)
+  for (const [id, model] of models) {
+    assert.match(model.src, /^[A-Z]$/)
+    assert.equal(model.visibleMeshesCollisionMask, 0)
+    assert.ok(transforms.get(id).position.x > 85)
+  }
+  drawIntroPile(null, 1 / 30)
+  assert.equal(models.size, 0)
+  assert.equal(transforms.size, 0)
+  drawIntroPile(2, 1 / 30)
+  assert.equal(models.size, 40, 'next room starts from scratch')
+  drawIntroPile(null, 1 / 30)
+  assert.equal(models.size, 0)
 })

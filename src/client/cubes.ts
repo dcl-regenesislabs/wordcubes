@@ -31,7 +31,7 @@ import { SFX, playSfx } from './audio'
 import { isPredicted } from './predict'
 import { trackServerClock, dropAge, dropOffset, introRemaining } from './gamestate'
 import { updateIntroCamera } from './intro'
-import { IntroPile } from './introPile'
+import { drawIntroPile } from './introProps'
 import { addCubeModel, removeCubeModel, setCubeHidden } from './cubemodel'
 
 interface ClientCube {
@@ -54,7 +54,7 @@ interface ClientCube {
   hit: Entity
   hitOn: boolean
   model: Entity
-  falling: boolean | 'intro'
+  falling: boolean
   tossVel: Vector3 | null // thrown away (F): the copy's launch speed, set at the release
 }
 
@@ -249,20 +249,6 @@ function adopt(entity: Entity, letter: string, id: number): ClientCube {
   return { mode: 'free', holder: '', slot: -1, letter, proxy: null, t: 0, from: Vector3.Zero(), length: wordLength, lastPos: null, vel: Vector3.Zero(), sinceSnap: 0, idle: 0, smooth: null, hit, hitOn: true, model, falling: false, tossVel: null }
 }
 
-let introPile: IntroPile | undefined
-
-// Temporarily detach the visual child so collisions can take it anywhere in the arena.
-// The server pose and click target stay untouched. Reparent under black to restore the full synced pose.
-function drawIntro(c: ClientCube, pile: IntroPile, origin: Vector3, id: number) {
-  const t = Transform.getMutable(c.model)
-  t.parent = engine.RootEntity
-  const pose = pile.pose(id)
-  t.scale = pose ? Vector3.scale(Vector3.One(), C.CUBE_SCALE) : Vector3.Zero()
-  if (!pose) return
-  t.position = Vector3.create(origin.x + pose.x, origin.y + pose.y, origin.z + pose.z)
-  t.rotation = Quaternion.fromEulerDegrees(0, pose.yaw * 180 / Math.PI, 0)
-}
-
 // Animate only the visual child. Its parent stays at the network pose and already carries CUBE_SCALE.
 function drawFall(c: ClientCube, id: number, age: number | null) {
   if (age === null && !c.falling) return
@@ -321,13 +307,12 @@ export function cubesSystem(dt: number) {
   trackServerClock()
   const remaining = introRemaining()
   const intro = remaining > 0
-  if (updateIntroCamera(remaining)) {
-    if (introPile?.game !== cs.game) introPile = new IntroPile(cs.game)
-    introPile.advance(dt)
-  } else {
-    introPile = undefined
+  const cinematic = updateIntroCamera(remaining)
+  drawIntroPile(cinematic ? cs.game : null, dt)
+  if (cinematic) {
+    for (const [entity, c] of known) forgetCube(entity, c)
+    return
   }
-  const origin = introPile ? envOrigin(cs.game) : undefined
   const seen = new Set<Entity>()
   for (const [entity, data] of engine.getEntitiesWith(CubeData)) {
     let c = known.get(entity)
@@ -342,18 +327,9 @@ export function cubesSystem(dt: number) {
       known.set(entity, c)
     }
     if (data.mode !== c.mode || data.holder !== c.holder || data.slot !== c.slot) enterMode(entity, c, data.mode, data.holder, data.slot, takeUndone(data.id))
-    if (introPile && origin && c.mode === 'free') {
-      drawIntro(c, introPile, origin, data.id)
-      c.falling = 'intro'
-    } else {
-      if (c.falling === 'intro') {
-        Transform.createOrReplace(c.model, { parent: entity })
-        c.falling = false
-      }
-      // Later rounds and rerolls keep their short drop without taking over the camera.
-      const age = !intro && c.mode === 'free' ? dropAge(data.id, data.born) : null
-      drawFall(c, data.id, age)
-    }
+    // Opening cubes always arrive at rest. Later rounds and rerolls keep their short drop.
+    const age = !intro && c.mode === 'free' ? dropAge(data.id, data.born) : null
+    drawFall(c, data.id, age)
 
     c.t += dt
     const predicted = isPredicted(entity)

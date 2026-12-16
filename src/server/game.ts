@@ -265,7 +265,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   }
 
   // The cube entity for a body already in the sim. born > 0: part of a settled pile, created at rest.
-  function createCube(letter: string, body: Body, breakReward: boolean, born: number): SCube {
+  function createCube(letter: string, body: Body, breakReward: boolean, born: number, broadcast = true): SCube {
     const entity = engine.addEntity()
     const id = allocCubeId()
     Transform.create(entity, {
@@ -278,26 +278,29 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     CubeData.create(entity, { game: index, id, letter, mode: 'free', slot: -1, holder: '', born })
     const cube: SCube = { id, letter, entity, body, mode: 'free', slot: -1, holder: '', placer: '', sentAsleep: body.asleep, breakReward }
     cubes.set(id, cube)
-    net.added(netOf(cube))
+    if (broadcast) net.added(netOf(cube))
     return cube
   }
 
   // A new pile is created at once, already at rest: its cubes take the spots of a ready-made heap (heaps.ts), so no
-  // physics runs for it. Each cube is sent once, and each client plays the fall itself (CubeData.born).
+  // physics runs for it. Opening cubes have no drop timestamp: the shot has its own unrelated props.
   function startPile(letters: { letter: string; breakReward: boolean }[]) {
     const o = envOrigin(index)
     const spots = takeHeap()
     const state = GameState.get(stateEntity)
     const opening = round === 1 && Number(state.startAt) > 0 && !Number(state.introUntil)
-    const born = opening ? Math.max(Date.now(), Number(state.startAt)) : Date.now()
-    if (opening) GameState.getMutable(stateEntity).introUntil = born + Math.ceil(C.INTRO_SECONDS * 1000)
+    const born = opening ? 0 : Date.now()
+    if (opening) {
+      const start = Math.max(Date.now(), Number(state.startAt))
+      GameState.getMutable(stateEntity).introUntil = start + Math.ceil(C.INTRO_SECONDS * 1000)
+    }
     letters.forEach(({ letter, breakReward }, i) => {
       const spot = spots[i]
-      if (!spot) return spawnInHeap(letter, breakReward) // more letters than the heap has spots
       const body = addBody(world, o.x + spot.x, o.y + spot.y, o.z + spot.z)
       body.yaw = spot.yaw
-      body.asleep = spot.asleep
-      createCube(letter, body, breakReward, born)
+      body.asleep = true
+      // Each entrant requests a full snapshot. Avoid sending the same pile as a delta before that.
+      createCube(letter, body, breakReward, born, !opening)
     })
   }
 
@@ -869,7 +872,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   function tick(dt: number) {
     const intro = active && openingShot()
     tickGame(dt, intro)
-    net.flush(dt, intro)
+    if (!intro) net.flush(dt)
   }
 
   function openingShot() {
@@ -907,7 +910,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     }
     emptyFor = 0
 
-    // Keep seat expiry and net.flush running, but leave the pile and round clock untouched during the shot.
+    // Keep seat expiry running, but leave the pile and round clock untouched during the shot.
     if (intro) return
 
     // players shove cubes (PusherTracker: same speed smoothing + lookahead as the clients' prediction)

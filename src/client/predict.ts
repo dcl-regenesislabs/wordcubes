@@ -253,7 +253,7 @@ function nearAny(x: number, z: number, pushers: Pusher[], r2: number): boolean {
 // ---------- per frame ----------
 
 export function predictSystem(dt: number) {
-  if (cs.game === PRACTICE_GAME) {
+  if (cs.game === PRACTICE_GAME || introRemaining() > 0) {
     for (const [entity, local] of Array.from(locals)) forget(entity, local)
     return
   }
@@ -265,7 +265,6 @@ export function predictSystem(dt: number) {
   // every player pushes: you with your real position, the others where their avatar is drawn on this screen
   const pushers = playerPushers(dt, pp)
 
-  const intro = introRemaining() > 0
   // 1. mirror the free cubes around the players into the local world
   const r2 = C.PREDICT_RADIUS * C.PREDICT_RADIUS
   const rOut = C.PREDICT_RADIUS + 1
@@ -274,7 +273,7 @@ export function predictSystem(dt: number) {
   for (const [entity, data, tr] of engine.getEntitiesWith(CubeData, Transform)) {
     const l = locals.get(entity)
     // a fresh pile's cube still playing its fall (cubes.ts) is not pushed until it lands
-    if (data.mode !== 'free' || data.game !== cs.game || intro || dropAge(data.id, data.born) !== null) {
+    if (data.mode !== 'free' || data.game !== cs.game || dropAge(data.id, data.born) !== null) {
       if (l) forget(entity, l) // grabbed, thrown or placed: the server and cubes.ts take it from here
       continue
     }

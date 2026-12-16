@@ -128,10 +128,11 @@ export const VOTE_SECONDS = 12 // how long the Easier / Same / Harder vote stays
 
 // Physics
 export const GRAVITY = -14
-// Two diminishing, ballistic rebounds. All opening cubes unlock together after the longest possible drop.
+// Short visual drop for rerolls and subsequent rounds.
 export const DROP_BOUNCES = [0.58, 0.28]
 export const DROP_BOUNCE_SECONDS = DROP_BOUNCES.reduce((a, b) => a + b, 0)
-export const INTRO_SECONDS = DROP_SPREAD + Math.sqrt(2 * SPAWN_MAX_Y / -GRAVITY) + DROP_BOUNCE_SECONDS
+export const MAX_DROP_SECONDS = DROP_SPREAD + Math.sqrt(2 * SPAWN_MAX_Y / -GRAVITY) + DROP_BOUNCE_SECONDS
+export const INTRO_SECONDS = 3.84 // opening camera and fade, independent of gameplay cube motion
 export const RESTITUTION = 0.35
 export const FLOOR_FRICTION = 2.5 // 1/s horizontal damping when grounded
 export const AIR_DRAG = 0.1
@@ -241,7 +242,7 @@ export const PAD_HEIGHT_RANGE = 6 // m: vertical window around the pad
 export const LOBBY_COUNTDOWN_SECONDS = 10 // Start game: shared countdown before everyone on the pad enters
 export const JOIN_COUNTDOWN_SECONDS = 3 // Join game (the game is already running): your own countdown
 export const START_GRACE_SECONDS = 5 // the server forgets a finished start countdown this long after it ends
-export const GAME_SPAWN_RADIUS = 11 // m from GameEnv centre, outside the cube heap, where lobby players land
+export const GAME_SPAWN_RADIUS = 12.5 // m from GameEnv centre, outside the cube heap, where lobby players land
 export const LOBBY_LIGHTS_SPIN_SLOW = 30 // deg/s with someone on the pad
 export const LOBBY_LIGHTS_SPIN_FAST = 540 // deg/s at the end of the countdown
 export const LOBBY_LIGHTS_TALL = 1.5 // vertical stretch for the last 3 seconds

@@ -11,8 +11,7 @@ export const CubeData = engine.defineComponent('wc:Cube', {
   mode: Schemas.String, // 'free' | 'held' | 'flying' | 'placed'
   slot: Schemas.Int, // frame index for 'flying' / 'placed', else -1
   holder: Schemas.String, // lowercased address of the player holding / throwing it, else ''
-  // Server time (ms) the cube was created as part of a freshly settled pile, 0 otherwise. The server settles a new pile
-  // before anyone sees it; clients play the fall from this time (cubes.ts), and everyone ends on the same resting spots.
+  // Timestamp for the short drop on rerolls and later rounds. Opening cubes are static (zero).
   born: Schemas.Int64
 })
 
