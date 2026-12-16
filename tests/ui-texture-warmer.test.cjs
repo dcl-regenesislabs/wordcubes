@@ -91,15 +91,23 @@ test('same warmer stays at root during connection, tutorial, lobby and public ga
     './ui/netstats': {}, '../ui/TutorialOverlay': {}, './tutorial': {}, './actions': {},
     './ui/textureWarmer': warmer
   })
-  for (const phase of ['connecting','tutorial','lobby','game']) {
+  for (const phase of ['connecting','tutorial','lobby','intro','game']) {
     ready = phase !== 'connecting'
     cs.tutorialActive = phase === 'tutorial'
-    inGame = phase === 'game'
+    inGame = phase === 'game' || phase === 'intro'
+    cs.introOpacity = phase === 'intro' ? 1 : null
     const root = ui.uiMenu()
     assert.equal(root.children[0].type, warmer.UiTextureWarmer, phase)
     assert.equal(root.props.uiTransform.pointerFilter, 'none')
     // Exercise the screen branch too, so all early returns are covered.
-    assert.ok(root.children[1].type())
+    const screen = root.children[1].type()
+    assert.ok(screen)
+    if (phase === 'intro') {
+      assert.deepEqual({ ...screen.props.uiBackground.color }, { r: 0, g: 0, b: 0, a: 1 })
+      assert.equal(screen.props.uiTransform.width, '100%')
+      assert.equal(screen.props.uiTransform.height, '100%')
+      assert.equal(screen.children.length, 0)
+    }
   }
 })
 

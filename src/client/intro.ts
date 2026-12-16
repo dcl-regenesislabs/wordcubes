@@ -6,14 +6,19 @@ import { envOrigin } from '../shared/env'
 import { cs } from './state'
 
 let camera: Entity | undefined
-let playing = false
+// Seconds before play unlocks. Cover the entire camera transition, including a frame before the cut.
+const FADE_START = 0.85
+const BLACK = 0.6
+const HANDOFF = 0.55
+const REVEAL = 0.2
+const BLEND = 0.25
 let previousInput: ReturnType<typeof InputModifier.get> | undefined
 
 export function updateIntroCamera(remaining: number) {
   const current = MainCamera.getOrNull(engine.CameraEntity)?.virtualCameraEntity
   if (remaining <= 0 || cs.tutorialActive || !cs.inGame || (current && current !== camera)) {
-    if (!playing) return
-    playing = false
+    if (cs.introOpacity == null) return
+    cs.introOpacity = null
     if (current === camera) MainCamera.getMutable(engine.CameraEntity).virtualCameraEntity = undefined
     if (!cs.tutorialActive) {
       if (previousInput) InputModifier.createOrReplace(engine.PlayerEntity, previousInput)
@@ -22,16 +27,24 @@ export function updateIntroCamera(remaining: number) {
     return
   }
 
+  // A late join during the handoff already has the player camera.
+  if (remaining <= HANDOFF && cs.introOpacity == null) return
+  const starting = cs.introOpacity == null
+  cs.introOpacity = Math.max(0, Math.min(1, (FADE_START - remaining) / (FADE_START - BLACK), remaining / REVEAL))
+  if (remaining <= HANDOFF) {
+    if (current === camera) MainCamera.getMutable(engine.CameraEntity).virtualCameraEntity = undefined
+    return
+  }
+
   if (camera === undefined) {
     camera = engine.addEntity()
     Transform.create(camera, {})
-    VirtualCamera.create(camera, { fov: 65, defaultTransition: { transitionMode: VirtualCamera.Transition.Time(0.25) } })
+    VirtualCamera.create(camera, { fov: 65, defaultTransition: { transitionMode: VirtualCamera.Transition.Time(BLEND) } })
   }
-  if (!playing) {
+  if (starting) {
     previousInput = InputModifier.getOrNull(engine.PlayerEntity) ?? undefined
     InputModifier.createOrReplace(engine.PlayerEntity, { mode: InputModifier.Mode.Standard({ disableAll: true }) })
     MainCamera.createOrReplace(engine.CameraEntity, { virtualCameraEntity: camera })
-    playing = true
   }
 
   // Sweep along the inside of the arena wall, following the rain down to the stage.

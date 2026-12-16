@@ -71,9 +71,26 @@ test('the local shot releases input and camera on completion or early exit and s
     const height = pose.position.y
     updateIntroCamera(1)
     assert.ok(pose.position.y < height)
+    assert.equal(cs.introOpacity, 0)
+    updateIntroCamera(0.72)
+    assert.ok(cs.introOpacity > 0 && cs.introOpacity < 1)
+    updateIntroCamera(0.6)
+    assert.equal(cs.introOpacity, 1)
+    assert.equal(main.virtualCameraEntity, 42)
+    if (!leave) {
+      updateIntroCamera(0.55)
+      assert.equal(main.virtualCameraEntity, undefined)
+      assert.equal(cs.introOpacity, 1)
+      updateIntroCamera(0.3)
+      assert.equal(cs.introOpacity, 1)
+      updateIntroCamera(0.1)
+      assert.equal(cs.introOpacity, 0.5)
+      assert.equal(input.mode.disableAll, true)
+    }
     cs.inGame = !leave
     updateIntroCamera(leave ? 0.5 : 0)
     assert.equal(main.virtualCameraEntity, undefined)
     assert.equal(input, previous)
+    assert.equal(cs.introOpacity, null)
   }
 })

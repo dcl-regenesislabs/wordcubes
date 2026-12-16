@@ -88,11 +88,11 @@ function clientSystem(dt: number) {
   const hasItems = Object.values(cs.items).some((n) => n > 0)
   if (!inGame || !hasItems) cs.itemsOpen = false
   if (!inGame) cs.confirmLeave = false
-  syncTouchButtons(inGame && (isHolding() || (UI_PREVIEW && dbg.screen === 'holding')), inGame, inGame && hasItems)
   audioSystem(dt)
   cubeNetSystem(dt) // your game's cubes from the server's messages, before anything reads them
   localPracticeSystem(dt)
   cubesSystem(dt)
+  syncTouchButtons(inGame && (isHolding() || (UI_PREVIEW && dbg.screen === 'holding')), inGame, inGame && hasItems)
   predictSystem(dt) // your own pushes move cubes right away, before the server confirms them
   framesSystem(dt)
 
@@ -145,7 +145,7 @@ const TOUCH_ICONS: Partial<Record<InputAction, string>> = {
 const ITEMS_ICON = 'assets/images/ui/cartoon-powerups.png'
 let touchShown = ''
 function syncTouchButtons(holding: boolean, inGame: boolean, items: boolean) {
-  const key = `${holding}:${inGame}:${items}:${cs.tutorialActive}:${cs.tutorialCinematic}`
+  const key = `${holding}:${inGame}:${items}:${cs.tutorialActive}:${cs.tutorialCinematic}:${cs.introOpacity != null}`
   if (key === touchShown) return
   touchShown = key
   const shown = new Set<InputAction>([InputAction.IA_ACTION_5, InputAction.IA_JUMP, InputAction.IA_POINTER])
@@ -169,6 +169,7 @@ function syncTouchButtons(holding: boolean, inGame: boolean, items: boolean) {
     shown.clear()
     if (!cs.tutorialCinematic) shown.add(InputAction.IA_JUMP).add(InputAction.IA_POINTER)
   }
+  if (cs.introOpacity != null) shown.clear()
   TouchScreenControls.createOrReplace(engine.RootEntity, {
     touchInputs: buttons.map((inputAction) => {
       const src = icons[inputAction]

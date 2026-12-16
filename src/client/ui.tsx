@@ -41,6 +41,14 @@ const UiContent = () => {
   }
   const inGame = showGame()
   if (cs.tutorialActive) return <TutorialOverlay onNext={nextTutorial} onGrab={grabTutorialCube} />
+  if (cs.introOpacity != null) {
+    return (
+      <UiEntity
+        uiTransform={{ width: '100%', height: '100%', pointerFilter: 'none' }}
+        uiBackground={{ color: { r: 0, g: 0, b: 0, a: cs.introOpacity } }}
+      />
+    )
+  }
   return (
     <UiEntity uiTransform={{ width: '100%', height: '100%', pointerFilter: 'none' }}>
       {!inGame && !cs.dialog && <PadCard />}
