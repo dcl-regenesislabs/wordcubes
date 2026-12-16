@@ -61,7 +61,14 @@ export class IntroPile {
   private accumulator = 0
   private elapsed = 0
 
-  constructor(readonly game: number) {}
+  constructor(readonly game: number) {
+    // Confine the shot to the playable ring. Even a tumbling corner should miss the stage,
+    // and the outer edge must leave space for players to arrive without pushing the pile.
+    const p = this.world.params
+    p.stageTop = Infinity
+    p.stageRadius = C.STAGE_RADIUS + C.CUBE_HALF * Math.sqrt(3) - p.cubeRadius + 0.01
+    p.arenaRadius = C.GAME_SPAWN_RADIUS - C.PLAYER_RADIUS - 0.08
+  }
 
   private spawn() {
     const angle = random(0, 2 * Math.PI)

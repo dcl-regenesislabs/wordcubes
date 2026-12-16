@@ -117,6 +117,8 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
     pile.advance(1 / 30)
     const poses = ids.map(id => pile.pose(id))
     poses.forEach((p, j) => {
+      assert.ok(Math.hypot(p.x, p.z) >= config.STAGE_RADIUS + config.CUBE_HALF * Math.sqrt(3),
+        'even a tilted corner clears the stage')
       if (p.y > previous[j].y + 0.02) rebounds.add(j)
     })
     previous = poses
@@ -139,6 +141,11 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
       assert.ok(moving.length < 15, 'at least 95% settled before the fade')
     }
     previous = poses
+  }
+  for (const p of previous) {
+    const r = Math.hypot(p.x, p.z)
+    assert.ok(r > config.STAGE_RADIUS + config.CUBE_HALF * Math.SQRT2)
+    assert.ok(r + config.CUBE_RADIUS + config.PLAYER_RADIUS < config.GAME_SPAWN_RADIUS)
   }
   const onFace = angle => Math.abs(Math.sin(2 * angle)) < 0.05
   assert.ok(previous.filter(p => onFace(p.pitch) && onFace(p.roll)).length > 280)

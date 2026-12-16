@@ -2,7 +2,9 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { loadTs, loadI18n } = require('./load-ts.cjs')
 
-const heaps = loadTs('src/server/heaps.ts', { '../config': loadTs('src/config.ts') })
+const heaps = loadTs('src/server/heaps.ts', {
+  '../config': loadTs('src/config.ts'), './heapLayout': loadTs('src/server/heapLayout.ts')
+})
 
 function harness(autoEnter = true) {
   const config = loadTs('src/config.ts')
@@ -535,6 +537,18 @@ test('a new pile is created at once from a ready-made heap: at rest, marked for 
   assert.equal(moved.length, 0, 'resting cubes stay put')
 })
 
+test('the resting layout preserves the irregular offsets of a physical pile', () => {
+  const { CUBE_HALF: h, FLOOR_Y: floor } = loadTs('src/config.ts')
+  const spots = heaps.takeHeap()
+  const bottom = spots.filter(p => p.y === floor + h)
+  const top = spots.filter(p => p.y === floor + 3 * h)
+  assert.equal(bottom.length + top.length, spots.length)
+  assert.ok(top.length > 0)
+  const offsets = top.map(p => Math.min(...bottom.map(b => Math.hypot(b.x - p.x, b.z - p.z))))
+  assert.ok(offsets.every(d => d < 2 * h * Math.SQRT2), 'every upper cube has a neighbour below')
+  assert.ok(offsets.filter(d => d > h / 2).length > top.length / 2, 'most upper cubes are off-centre')
+})
+
 test('turned and mirrored heaps stay inside the arena, off the platform and without overlaps', () => {
   const config = loadTs('src/config.ts')
   const h = config.CUBE_HALF
@@ -545,7 +559,7 @@ test('turned and mirrored heaps stay inside the arena, off the platform and with
       const r = Math.hypot(p.x, p.z)
       assert.ok(r + config.PLAYER_RADIUS + config.CUBE_RADIUS < config.GAME_SPAWN_RADIUS, `inside the wall (r ${r.toFixed(2)})`)
       assert.ok(p.y >= config.FLOOR_Y + h - 0.1, 'not under the floor')
-      assert.ok(r > config.STAGE_RADIUS || p.y >= config.STAGE_TOP + h - 0.1, 'not inside the platform')
+      assert.ok(r > config.STAGE_RADIUS + h * Math.SQRT2, 'the platform stays clear, including the top layer')
     }
     // separating-axis test on the two squares seen from above, like sim/physics.ts
     let deep = 0

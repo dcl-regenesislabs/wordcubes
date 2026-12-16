@@ -234,7 +234,7 @@ function runScenario(name, sc, opt) {
   const say = load('src/server/say.ts', { '../shared/i18n': i18n })
   const cubenet = load('src/shared/cubenet.ts')
   const physics = load('src/sim/physics.ts')
-  const heaps = load('src/server/heaps.ts', { '../config': C, '../shared/world': world, '../sim/physics': physics })
+  const heaps = load('src/server/heaps.ts', { '../config': C, './heapLayout': load('src/server/heapLayout.ts') })
   const cubesync = load('src/server/cubesync.ts', { '../config': C, '../shared/messages': messages, '../shared/cubenet': cubenet })
   const words = load('src/server/words.ts', { './words_es': load('src/server/words_es.ts'), './words_pt': load('src/server/words_pt.ts') })
   const oracle = new Map() // question -> answer: the bots "know" the word (players read the clue and think)
