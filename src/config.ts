@@ -132,7 +132,7 @@ export const GRAVITY = -14
 export const DROP_BOUNCES = [0.58, 0.28]
 export const DROP_BOUNCE_SECONDS = DROP_BOUNCES.reduce((a, b) => a + b, 0)
 export const MAX_DROP_SECONDS = DROP_SPREAD + Math.sqrt(2 * SPAWN_MAX_Y / -GRAVITY) + DROP_BOUNCE_SECONDS
-export const INTRO_SECONDS = 3.84 // opening camera and fade, independent of gameplay cube motion
+export const INTRO_SECONDS = 6.5 // opening camera and fade, independent of gameplay cube motion
 export const RESTITUTION = 0.35
 export const FLOOR_FRICTION = 2.5 // 1/s horizontal damping when grounded
 export const AIR_DRAG = 0.1

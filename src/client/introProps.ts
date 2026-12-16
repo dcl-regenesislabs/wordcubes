@@ -7,6 +7,7 @@ import { ALPHABETS } from '../shared/lang'
 import { modelFor } from '../shared/schemas'
 import { IntroPile } from './introPile'
 
+const DEG = 180 / Math.PI
 const props: Entity[] = []
 let pile: IntroPile | undefined
 
@@ -32,6 +33,6 @@ export function drawIntroPile(game: number | null, dt: number) {
     const pose = pile.pose(i)
     const t = Transform.getMutable(props[i])
     t.position = Vector3.create(o.x + pose.x, o.y + pose.y, o.z + pose.z)
-    t.rotation = Quaternion.fromEulerDegrees(0, pose.yaw * 180 / Math.PI, 0)
+    t.rotation = Quaternion.fromEulerDegrees(pose.pitch * DEG, pose.yaw * DEG, pose.roll * DEG)
   }
 }

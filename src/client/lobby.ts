@@ -505,7 +505,8 @@ export function setupLobby() {
       const startAt = Number(stateOf(onPad)?.startAt ?? 0)
       if (state.kind !== 'running') joinTimer = -1
       if (state.kind === 'counting') {
-        // the shared start: everyone on this pad sees the same numbers and enters at zero
+        // Load the arena during the countdown so loading does not eat into the opening shot.
+        requestArena(onPad)
         startPressed = -1
         counting = true
         timer = state.left

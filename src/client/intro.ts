@@ -28,8 +28,8 @@ export function updateIntroCamera(remaining: number): boolean {
     return false
   }
 
-  // A late join during the handoff already has the player camera.
-  if (remaining <= HANDOFF && cs.introOpacity == null) return false
+  // Do not start a fresh downpour for a late joiner when there is no time for it to land.
+  if (remaining < 4.6 + FADE_START && cs.introOpacity == null) return false
   const starting = cs.introOpacity == null
   cs.introOpacity = Math.max(0, Math.min(1, (FADE_START - remaining) / (FADE_START - BLACK), remaining / REVEAL))
   if (remaining <= HANDOFF) {
@@ -49,12 +49,15 @@ export function updateIntroCamera(remaining: number): boolean {
   }
 
   // Sweep along the inside of the arena wall, following the rain down to the stage.
-  const u = Math.max(0, 1 - remaining / INTRO_SECONDS)
-  const progress = u * u * (3 - 2 * u)
-  const angle = (progress - 0.5) * 0.65
+  const elapsed = Math.max(0, INTRO_SECONDS - remaining)
+  // Follow the first impacts down quickly, then keep tracking sideways as the pile settles.
+  const u = Math.min(1, elapsed / 2.8)
+  const descent = u * u * (3 - 2 * u)
+  const orbit = Math.min(1, elapsed / (INTRO_SECONDS - FADE_START))
+  const angle = (orbit * (2 - orbit) - 0.5) * 0.82
   const o = envOrigin(cs.game)
   const t = Transform.getMutable(camera)
-  t.position = Vector3.create(o.x + 13 * Math.sin(angle), o.y + 12 - 6 * progress, o.z - 13 * Math.cos(angle))
-  t.rotation = Quaternion.fromLookAt(t.position, Vector3.create(o.x, o.y + 7 - 6 * progress, o.z))
+  t.position = Vector3.create(o.x + 13 * Math.sin(angle), o.y + 11 - 6.5 * descent, o.z - 13 * Math.cos(angle))
+  t.rotation = Quaternion.fromLookAt(t.position, Vector3.create(o.x, o.y + 7 - 6.3 * descent, o.z))
   return true
 }

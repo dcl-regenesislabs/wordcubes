@@ -63,6 +63,7 @@ test('the local shot releases input and camera on completion or early exit and s
     '../config': config, './state': { cs }, '../shared/env': { envOrigin: () => ({ x: 0, y: 0, z: 0 }) }
   })
   updateIntroCamera(0)
+  assert.equal(updateIntroCamera(2), false, 'too late to start another drop')
   assert.equal(main.virtualCameraEntity, undefined)
   for (const leave of [false, true]) {
     updateIntroCamera(config.INTRO_SECONDS)
@@ -121,9 +122,26 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
     previous = poses
   }
   assert.ok(rebounds.size > 50)
-  assert.ok(previous.some((p, i) => Math.abs(p.yaw - start[i].yaw) > 0.1))
-  assert.ok(previous.some((p, i) => Math.hypot(p.x - start[i].x, p.z - start[i].z) > 0.5))
+  const moved = previous.filter((p, i) => Math.hypot(p.x - start[i].x, p.z - start[i].z) > 0.5)
+  const tumbled = previous.filter((p, i) => Math.abs(p.pitch - start[i].pitch) > 0.5 &&
+    Math.abs(p.roll - start[i].roll) > 0.5 && Math.abs(p.yaw - start[i].yaw) > 0.1)
+  assert.ok(moved.length > 180, 'most cubes scatter at least half a metre')
+  assert.ok(tumbled.length > 120, 'visible rotations on all three axes')
   for (let i = ids.length - 1; i >= 0; i--) assert.deepEqual(pile.pose(ids[i]), previous[i])
+
+  // The camera should still be clear after the visible rebounds have died out.
+  for (let frame = 88; frame < Math.floor((config.INTRO_SECONDS - 0.85) * 30); frame++) {
+    pile.advance(1 / 30)
+    const poses = ids.map(id => pile.pose(id))
+    if (frame >= 150) {
+      const moving = poses.filter((p, i) => Math.abs(p.y - previous[i].y) > 0.04 ||
+        Math.abs(p.pitch - previous[i].pitch) + Math.abs(p.roll - previous[i].roll) > 0.05)
+      assert.ok(moving.length < 15, 'at least 95% settled before the fade')
+    }
+    previous = poses
+  }
+  const onFace = angle => Math.abs(Math.sin(2 * angle)) < 0.05
+  assert.ok(previous.filter(p => onFace(p.pitch) && onFace(p.roll)).length > 280)
 })
 
 test('the entire shot plays without a single game cube and disposes all props under black', () => {
@@ -143,7 +161,7 @@ test('the entire shot plays without a single game cube and disposes all props un
     },
     '@dcl/sdk/math': {
       Vector3: { create: (x, y, z) => ({ x, y, z }), One: () => ({}), scale: (_, n) => n },
-      Quaternion: { fromEulerDegrees: (_, yaw) => yaw }
+      Quaternion: { fromEulerDegrees: (pitch, yaw, roll) => ({ pitch, yaw, roll }) }
     },
     '../config': config, '../shared/env': { envOrigin: () => ({ x: 100, y: 20, z: 0 }) },
     '../shared/lang': loadTs('src/shared/lang.ts'), '../shared/schemas': { modelFor: letter => letter },
@@ -156,6 +174,8 @@ test('the entire shot plays without a single game cube and disposes all props un
     assert.equal(model.visibleMeshesCollisionMask, 0)
     assert.ok(transforms.get(id).position.x > 85)
   }
+  const tilting = [...transforms.values()].filter(t => Math.abs(t.rotation.pitch) > 5 && Math.abs(t.rotation.roll) > 5)
+  assert.ok(tilting.length > 150, 'pitch and roll reach the rendered models')
   drawIntroPile(null, 1 / 30)
   assert.equal(models.size, 0)
   assert.equal(transforms.size, 0)
