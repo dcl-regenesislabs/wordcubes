@@ -61,7 +61,7 @@ export class IntroPile {
   private accumulator = 0
   private elapsed = 0
 
-  constructor(readonly game: number) {
+  constructor(readonly game: number, private readonly mode: 'shot' | 'bake' = 'shot') {
     // Confine the shot to the playable ring. Even a tumbling corner should miss the stage,
     // and the outer edge must leave space for players to arrive without pushing the pile.
     const p = this.world.params
@@ -109,7 +109,11 @@ export class IntroPile {
       }
       // Keep the first impacts lively, then dissipate the remaining energy before the camera cuts.
       this.elapsed += STEP
-      const energy = Math.max(0, Math.min(1, (4.1 - this.elapsed) / 1.8))
+      const remaining = Math.max(0, 4.1 - this.elapsed)
+      const energy = Math.min(1, remaining / 1.8)
+      // The gameplay solver pushes perched cubes off stacks even when they have stopped.
+      // Let that assist die out with the impacts so late contacts only dissipate momentum.
+      if (this.mode === 'shot') this.world.params.slideOffStrength = Math.min(1, remaining / 0.6)
       this.world.params.restitution = C.RESTITUTION * energy
       this.world.params.floorFriction = C.FLOOR_FRICTION + 4 * (1 - energy)
       step(this.world, STEP)

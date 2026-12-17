@@ -191,3 +191,24 @@ test('the entire shot plays without a single game cube and disposes all props un
   drawIntroPile(null, 1 / 30)
   assert.equal(models.size, 0)
 })
+
+test('a resting off-centre cube stops sliding in the shot but gameplay still clears the stack', () => {
+  const physics = loadTs('src/sim/physics.ts')
+  const world = loadTs('src/shared/world.ts', { '../config': config, './env': {} })
+  const { IntroPile } = loadTs('src/client/introPile.ts', {
+    '../config': config, '../shared/world': world, '../sim/physics': physics
+  })
+  const shot = new IntroPile(0)
+  for (let i = 0; i < 135; i++) shot.advance(1 / 30)
+  function slide(params) {
+    const w = physics.createWorld(params)
+    const base = physics.addBody(w, 8, config.CUBE_HALF, 0)
+    const top = physics.addBody(w, 8.3, 3 * config.CUBE_HALF, 0)
+    base.yaw = top.yaw = 0
+    base.asleep = true
+    for (let i = 0; i < 30; i++) physics.step(w, 1 / 30)
+    return top.x - 8.3
+  }
+  assert.equal(slide(shot.world.params), 0)
+  assert.ok(slide(world.worldParams()) > 0.3)
+})

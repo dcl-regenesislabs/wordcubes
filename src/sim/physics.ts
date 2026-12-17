@@ -30,6 +30,7 @@ export interface WorldParams {
   gravity: number
   restitution: number
   floorFriction: number
+  slideOffStrength?: number // 0..1, defaults to full gameplay assistance on high or off-centre stacks
   airDrag: number
   pusherRadius: number // the player is treated as an upright cylinder that shoves cubes
   pusherHeight: number
@@ -254,18 +255,20 @@ function countSupport(p: WorldParams, a: Body, b: Body) {
 // never perched on the edge of another). Otherwise friction on the top face, like the floor's.
 function supportStep(p: WorldParams, dt: number) {
   const f = Math.max(0, 1 - p.floorFriction * dt)
+  const assist = p.slideOffStrength ?? 1
   const secondLayer = p.floorY + 3 * p.cubeHalf // centre height of a cube lying on the floor cubes
   for (const [top, s] of supports) {
     if (top.asleep) continue
     const off = Math.sqrt(s.ox * s.ox + s.oz * s.oz)
     const tooHigh = top.y > secondLayer + p.cubeHalf
     const perched = s.n === 1 && off > TIP_OFFSET * p.cubeHalf
-    if (tooHigh || perched) {
+    if ((tooHigh || perched) && assist > 0) {
       const ang = top.id * 2.399 // straight on top: a direction picked from its id
       const ux = off > 0.01 ? s.ox / off : Math.cos(ang)
       const uz = off > 0.01 ? s.oz / off : Math.sin(ang)
-      top.vx += ux * SLIDE_OFF_ACCEL * dt
-      top.vz += uz * SLIDE_OFF_ACCEL * dt
+      const friction = 1 - (1 - f) * (1 - assist)
+      top.vx = top.vx * friction + ux * SLIDE_OFF_ACCEL * dt * assist
+      top.vz = top.vz * friction + uz * SLIDE_OFF_ACCEL * dt * assist
     } else {
       top.vx *= f
       top.vz *= f

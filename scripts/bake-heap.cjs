@@ -12,7 +12,7 @@ const { IntroPile } = loadTs('src/client/introPile.ts', {
 
 function bake() {
   for (let attempt = 0; attempt < 30; attempt++) {
-    const pile = new IntroPile(0)
+    const pile = new IntroPile(0, 'bake')
     for (let i = 0; i < 360; i++) pile.advance(1 / 30)
     const bodies = pile.world.bodies
     if (bodies.length !== config.CUBES_PER_ROUND || bodies.some(b => !b.asleep)) continue
