@@ -234,7 +234,7 @@ function runScenario(name, sc, opt) {
   const say = load('src/server/say.ts', { '../shared/i18n': i18n })
   const cubenet = load('src/shared/cubenet.ts')
   const physics = load('src/sim/physics.ts')
-  const heaps = load('src/server/heaps.ts', { '../config': C, '../shared/world': world, '../sim/physics': physics })
+  const heaps = load('src/server/heaps.ts', { '../config': C, './heapLayout': load('src/server/heapLayout.ts') })
   const cubesync = load('src/server/cubesync.ts', { '../config': C, '../shared/messages': messages, '../shared/cubenet': cubenet })
   const words = load('src/server/words.ts', { './words_es': load('src/server/words_es.ts'), './words_pt': load('src/server/words_pt.ts') })
   const oracle = new Map() // question -> answer: the bots "know" the word (players read the clue and think)
@@ -311,6 +311,7 @@ function runScenario(name, sc, opt) {
     receive(name, m) {
       if (name === 'entered') {
         if (m.ok === 1 && m.game === this.target) {
+          this.spawn = m.spawn
           this.state = 'loading'
           this.loadLeft = R(1, 3) // the client builds the arena before teleporting
         } else if (this.state === 'asking') { this.state = 'pad'; this.retry = 10 }
@@ -394,7 +395,7 @@ function runScenario(name, sc, opt) {
       if (this.state === 'loading') {
         this.loadLeft -= dt
         if (this.loadLeft > 0) return
-        const o = env.envOrigin(this.target), a = rng() * Math.PI * 2
+        const o = env.envOrigin(this.target), a = C.spawnAngle(this.spawn)
         this.pos = { x: o.x + Math.cos(a) * C.GAME_SPAWN_RADIUS, y: o.y + C.FLOOR_Y, z: o.z + Math.sin(a) * C.GAME_SPAWN_RADIUS }
         this.state = 'playing'
         this.resetMirror()

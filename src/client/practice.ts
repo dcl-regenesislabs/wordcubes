@@ -56,7 +56,7 @@ export function startLocalPractice(lang: Lang) {
     game: PRACTICE_GAME, active: 1, lang, phase: 'playing', round: 1, difficulty: 1,
     timeLeft: 0, board: '', frozen: 0, players: 1, builders: 1, voteLeft: 0,
     voteDown: 0, voteSame: 0, voteUp: 0, completed: 0, question: PRACTICE_WORDS[lang].question,
-    length: answer.length, masked: '_'.repeat(answer.length), hint: '', hintCost: 0, heartbeat: 0, startAt: 0
+    length: answer.length, masked: '_'.repeat(answer.length), hint: '', hintCost: 0, heartbeat: 0, introUntil: 0, startAt: 0
   })
   // Always reachable from the player's spawn, away from the pedestal and other letters.
   spawn(answer[0], -5, -7)

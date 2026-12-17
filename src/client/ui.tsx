@@ -1,7 +1,7 @@
-import ReactEcs, { UiEntity } from '@dcl/sdk/react-ecs'
+import ReactEcs, { ScreenInsetArea, UiEntity } from '@dcl/sdk/react-ecs'
 import { cs } from './state'
 import { UI_PREVIEW, NET_STATS } from '../config'
-import { setupResponsiveUi } from './ui/platform'
+import { mobile, setupResponsiveUi } from './ui/platform'
 import { ConnectingGate, GameHud, ItemsRow, ConfirmLeave, LobbyHud, LobbyMessage, PadCard, HowToPlay, NpcDialog, RanksPanel, ShopPanel, SettingsPanel, setupHudMessages, updateHud } from './ui/hud'
 import { engine } from '@dcl/sdk/ecs'
 import { DebugBar, applyDebug, showGame } from './ui/debug'
@@ -22,10 +22,23 @@ export function setupUi() {
 
 // Coded (not UI-Designer-editable) HUD: everything comes from the server's synced state each frame.
 // Pieces and look live in ./ui (theme = palette and shared widgets, hud = the screens).
+// The camera fade covers the full canvas. Apply the device inset only to the interactive HUD.
+const fullScreen = {
+  positionType: 'absolute' as const,
+  position: { top: 0, right: 0, bottom: 0, left: 0 },
+  pointerFilter: 'none' as const
+}
+
 export const uiMenu = () => (
-  <UiEntity uiTransform={{ width: '100%', height: '100%', pointerFilter: 'none' }}>
+  <UiEntity uiTransform={fullScreen}>
     <UiTextureWarmer />
-    <UiContent />
+    {cs.introOpacity != null && !cs.tutorialActive && serverReady() ? (
+      <UiEntity key="intro-fade" uiTransform={fullScreen} uiBackground={{ color: { r: 0, g: 0, b: 0, a: cs.introOpacity } }} />
+    ) : mobile() ? (
+      <ScreenInsetArea><UiContent /></ScreenInsetArea>
+    ) : (
+      <UiContent />
+    )}
   </UiEntity>
 )
 

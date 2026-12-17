@@ -41,7 +41,7 @@ import { createWorld, addBody, removeBody, setPushers, step } from '../sim/physi
 import type { Body, Pusher } from '../sim/physics'
 import { cs } from './state'
 import { PRACTICE_GAME } from '../shared/tutorial'
-import { dropAge } from './gamestate'
+import { dropAge, introRemaining } from './gamestate'
 import { setCubeHidden } from './cubemodel'
 
 const POOL_Y = -40 // pooled copies wait hidden, underground
@@ -253,7 +253,7 @@ function nearAny(x: number, z: number, pushers: Pusher[], r2: number): boolean {
 // ---------- per frame ----------
 
 export function predictSystem(dt: number) {
-  if (cs.game === PRACTICE_GAME) {
+  if (cs.game === PRACTICE_GAME || introRemaining() > 0) {
     for (const [entity, local] of Array.from(locals)) forget(entity, local)
     return
   }

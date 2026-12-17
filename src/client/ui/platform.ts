@@ -52,13 +52,13 @@ function devicePixelRatio(): number {
   return UiCanvasInformation.getOrNull(engine.RootEntity)?.devicePixelRatio || 1
 }
 
-/** Desktop / Bevy: fixed 1920x1080. Mobile: 1600x720 expanded by the pixel ratio. Mobile UI uses the device safe area. */
+/** Desktop / Bevy: fixed 1920x1080. Mobile: 1600x720 expanded by the pixel ratio. Only the HUD uses the safe area (ui.tsx). */
 export function getUiRendererConfig() {
   const density = mobile() ? Math.max(1, devicePixelRatio()) : 1
   return {
     virtualWidth: mobile() ? Math.max(1, Math.round(1600 * density)) : 1920,
     virtualHeight: mobile() ? Math.max(1, Math.round(720 * density)) : 1080,
-    screenInset: mobile() ? 'device' as const : 'none' as const
+    screenInset: 'none' as const
   }
 }
 

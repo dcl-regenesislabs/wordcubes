@@ -7,6 +7,7 @@ export const cs = {
   tutorialActive: false,
   tutorialSavePending: false,
   tutorialCinematic: false,
+  introOpacity: null as number | null, // null outside the opening shot, otherwise the black overlay alpha
   cubbyHand: { x: 0, y: 0, z: 0 },
   practiceLetter: '',
   practiceCubeId: -1,

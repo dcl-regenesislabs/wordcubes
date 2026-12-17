@@ -8,7 +8,6 @@ import { CubeData, GameState, PlayerRanks } from '../shared/schemas'
 import { Storage } from '@dcl/sdk/server'
 import { players, giveCoins, sendProfile } from './common'
 import { createGame } from './game'
-import { prepareHeaps, heapTick } from './heaps'
 import { toLang, LANGS } from '../shared/lang'
 import { say } from './say'
 import type { Args } from '../shared/i18n'
@@ -144,7 +143,7 @@ function init() {
     const ok = game.requestSeat(addr)
     if (ok && current && current !== game) current.leaveSeat(addr)
     console.log('[ENTER]', addr, 'game', index, ok ? 'seat granted' : 'full')
-    room.send('entered', { game: index, ok: ok ? 1 : 0 }, { to: [addr] })
+    room.send('entered', { game: index, ok: ok ? 1 : 0, spawn: game.seats.get(addr)?.spawn ?? 0 }, { to: [addr] })
     if (!ok) toastTo('srv.fullPlayers', { n: index + 1, max: C.MAX_PLAYERS_PER_GAME }, addr)
   })
 
@@ -205,7 +204,6 @@ function init() {
 function serverSystem(dt: number) {
   clock += dt
   const t0 = Date.now()
-  heapTick() // the ready-made cube heaps after the first, a little at a time
   for (const g of games) g.tick(dt)
   if (C.NET_STATS) recordTick(dt, Date.now() - t0)
 
@@ -292,7 +290,6 @@ function clearStaleEntities() {
 
 export function initServer() {
   clearStaleEntities()
-  prepareHeaps() // the first cube heap, before anyone can start a game
   for (let i = 0; i < C.GAME_COUNT; i++) {
     const stateEntity = engine.addEntity()
     GameState.create(stateEntity, {
@@ -318,6 +315,7 @@ export function initServer() {
       hint: '',
       hintCost: C.HINT_BASE_COST,
       heartbeat: Date.now(),
+      introUntil: 0,
       startAt: 0
     })
     syncEntity(stateEntity, [GameState.componentId], 10 + i)

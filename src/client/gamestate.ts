@@ -44,6 +44,13 @@ export function serverNow(): number | null {
   return offset === null ? null : Date.now() + offset
 }
 
+/** Seconds left in this room's shared opening shot, including any lead before the first drop. */
+export function introRemaining(): number {
+  const until = Number(myState()?.introUntil ?? 0)
+  const now = serverNow()
+  return now === null ? 0 : Math.max(0, (until - now) / 1000)
+}
+
 // The fall a client plays for a cube of a fresh pile: a start delay spread over the pile and a drop from the spawn
 // heights, both picked from the cube id so they are the same on every client.
 const frac = (x: number) => x - Math.floor(x)
@@ -58,6 +65,21 @@ export function dropAge(id: number, born: number): number | null {
   const now = serverNow()
   if (!born || now === null) return null
   const age = (now - Number(born)) / 1000
+  if (age >= C.MAX_DROP_SECONDS) return null
   const plan = dropPlan(id)
-  return age >= 0 && age < plan.delay + plan.fall ? age : null
+  return age < plan.delay + plan.fall + C.DROP_BOUNCE_SECONDS ? Math.max(0, age) : null
+}
+
+/** Vertical offset from the authoritative pose. Sample by absolute age so skipped frames never accumulate drift. */
+export function dropOffset(id: number, age: number): number | null {
+  const plan = dropPlan(id)
+  let t = age - plan.delay
+  if (t < 0) return null
+  if (t < plan.fall) return Math.max(0, plan.height + 0.5 * C.GRAVITY * t * t)
+  t -= plan.fall
+  for (const duration of C.DROP_BOUNCES) {
+    if (t < duration) return -0.5 * C.GRAVITY * t * (duration - t)
+    t -= duration
+  }
+  return 0
 }

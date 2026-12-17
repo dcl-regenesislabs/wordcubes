@@ -160,7 +160,7 @@ test('renderer starts on the desktop canvas and switches to the phone canvas onc
   // the options come from the scene's own realm: compare as plain data
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
     { virtualWidth: 1920, virtualHeight: 1080, screenInset: 'none' },
-    { virtualWidth: 3200, virtualHeight: 1440, screenInset: 'device' }
+    { virtualWidth: 3200, virtualHeight: 1440, screenInset: 'none' }
   ])
 })
 
@@ -261,7 +261,7 @@ test('holding a cube expands the mobile word and keeps slot indices and feedback
 test('mobile layout uses device insets and follows safe-area changes', () => {
   const canvas = { width: 2400, height: 1080, devicePixelRatio: 3, screenInsetArea: { left: 90, right: 60, top: 12, bottom: 24 } }
   const h = harness(true, canvas)
-  assert.equal(h.platform.getUiRendererConfig().screenInset, 'device')
+  assert.equal(h.platform.getUiRendererConfig().screenInset, 'none')
   const scale = 0.5
   assert.equal(h.platform.view().w, (2400 - 90 - 60) / scale)
   assert.equal(h.platform.view().h, (1080 - 12 - 24) / scale)
@@ -400,7 +400,7 @@ test('mobile detection recognizes the Godot phone emulator even with a desktop h
 test('phone side safe insets select mobile layout before explorer metadata arrives', () => {
   const platform=loadTs('src/client/ui/platform.ts',sdkStubs({width:1600,height:720,devicePixelRatio:1,screenInsetArea:{left:44,right:0,top:0,bottom:0}}))
   assert.equal(platform.mobile(),true)
-  assert.equal(platform.getUiRendererConfig().screenInset,'device')
+  assert.equal(platform.getUiRendererConfig().screenInset,'none')
 })
 
 test('a failed platform lookup retries instead of keeping the phone on desktop layout', async () => {
