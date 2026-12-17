@@ -6,7 +6,7 @@ const { loadTs } = require('./load-ts.cjs')
 
 const react = {
   default: { createElement: (type, props, ...children) => ({ type, props: props ?? {}, children: children.flat() }) },
-  UiEntity: 'UiEntity'
+  UiEntity: 'UiEntity', ScreenInsetArea: 'ScreenInsetArea'
 }
 const flags = loadTs('src/client/ui/flags.tsx', { '@dcl/sdk/react-ecs': react })
 const config = loadTs('src/config.ts')
@@ -81,12 +81,12 @@ test('warmer matches the cache options of buttons, icons, flags and tutorial art
 
 test('same warmer stays at root during connection, tutorial, lobby and public game', () => {
   const cs = { tutorialActive: false, dialog: false, shop: false, showSettings: false }
-  let ready = false, inGame = false
+  let ready = false, inGame = false, phone = false
   const ui = loadTs('src/client/ui.tsx', {
     '@dcl/sdk/react-ecs': react,
     '@dcl/sdk/ecs': {},
     './state': { cs }, '../config': { UI_PREVIEW: false, NET_STATS: false },
-    './ui/platform': {}, './ui/hud': {}, './ui/debug': { applyDebug() {}, showGame: () => inGame },
+    './ui/platform': { mobile: () => phone }, './ui/hud': {}, './ui/debug': { applyDebug() {}, showGame: () => inGame },
     './connection': { serverReady: () => ready, connectingTooLong: () => false },
     './ui/netstats': {}, '../ui/TutorialOverlay': {}, './tutorial': {}, './actions': {},
     './ui/textureWarmer': warmer
@@ -96,17 +96,24 @@ test('same warmer stays at root during connection, tutorial, lobby and public ga
     cs.tutorialActive = phase === 'tutorial'
     inGame = phase === 'game' || phase === 'intro'
     cs.introOpacity = phase === 'intro' ? 1 : null
-    const root = ui.uiMenu()
-    assert.equal(root.children[0].type, warmer.UiTextureWarmer, phase)
-    assert.equal(root.props.uiTransform.pointerFilter, 'none')
-    // Exercise the screen branch too, so all early returns are covered.
-    const screen = root.children[1].type()
-    assert.ok(screen)
-    if (phase === 'intro') {
-      assert.deepEqual({ ...screen.props.uiBackground.color }, { r: 0, g: 0, b: 0, a: 1 })
-      assert.equal(screen.props.uiTransform.width, '100%')
-      assert.equal(screen.props.uiTransform.height, '100%')
-      assert.equal(screen.children.length, 0)
+    for (phone of [false, true]) {
+      const root = ui.uiMenu()
+      assert.equal(root.children[0].type, warmer.UiTextureWarmer, phase)
+      const layer = root.children[1]
+      if (phase === 'intro') {
+        assert.equal(layer.type, 'UiEntity', 'the fade bypasses the phone safe area')
+        for (const node of [root, layer]) {
+          const transform = node.props.uiTransform
+          assert.equal(transform.pointerFilter, 'none')
+          assert.equal(transform.positionType, 'absolute')
+          assert.deepEqual({ ...transform.position }, { top: 0, right: 0, bottom: 0, left: 0 })
+        }
+        assert.deepEqual({ ...layer.props.uiBackground.color }, { r: 0, g: 0, b: 0, a: 1 })
+        assert.equal(layer.children.length, 0)
+      } else {
+        assert.equal(layer.type === 'ScreenInsetArea', phone, 'only mobile HUD needs device margins')
+        assert.ok((phone ? layer.children[0] : layer).type())
+      }
     }
   }
 })
