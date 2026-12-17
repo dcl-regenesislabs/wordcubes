@@ -143,7 +143,7 @@ function init() {
     const ok = game.requestSeat(addr)
     if (ok && current && current !== game) current.leaveSeat(addr)
     console.log('[ENTER]', addr, 'game', index, ok ? 'seat granted' : 'full')
-    room.send('entered', { game: index, ok: ok ? 1 : 0 }, { to: [addr] })
+    room.send('entered', { game: index, ok: ok ? 1 : 0, spawn: game.seats.get(addr)?.spawn ?? 0 }, { to: [addr] })
     if (!ok) toastTo('srv.fullPlayers', { n: index + 1, max: C.MAX_PLAYERS_PER_GAME }, addr)
   })
 

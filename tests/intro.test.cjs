@@ -145,7 +145,7 @@ test('opening physics staggers the rain, bounces, spins and scatters cubes witho
   for (const p of previous) {
     const r = Math.hypot(p.x, p.z)
     assert.ok(r > config.STAGE_RADIUS + config.CUBE_HALF * Math.SQRT2)
-    assert.ok(r + config.CUBE_RADIUS + config.PLAYER_RADIUS < config.GAME_SPAWN_RADIUS)
+    assert.ok(r + config.CUBE_HALF * Math.SQRT2 < config.ARENA_RADIUS)
   }
   const onFace = angle => Math.abs(Math.sin(2 * angle)) < 0.05
   assert.ok(previous.filter(p => onFace(p.pitch) && onFace(p.roll)).length > 280)

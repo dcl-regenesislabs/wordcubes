@@ -52,13 +52,15 @@ let fallGrace = 0
 
 const flat = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.z - b.z)
 
+let spawnSeat = 0
+
 function teleportToGame(game: number) {
   const o = envOrigin(game)
   if (game === PRACTICE_GAME) {
     void movePlayerTo({ newRelativePosition: Vector3.create(o.x - 5, o.y + C.FLOOR_Y + 0.5, o.z - 9), cameraTarget: Vector3.create(o.x, o.y + C.SLOT_Y, o.z) })
     return
   }
-  const a = Math.random() * Math.PI * 2
+  const a = C.spawnAngle(spawnSeat)
   const x = o.x + Math.cos(a) * C.GAME_SPAWN_RADIUS
   const z = o.z + Math.sin(a) * C.GAME_SPAWN_RADIUS
   movePlayerTo({
@@ -118,7 +120,7 @@ export function requestPractice(lang: Lang) {
 }
 
 /** The server's answer to 'enter': teleport into the game, or tell the player it is full. */
-export function onEntered(game: number, ok: boolean) {
+export function onEntered(game: number, ok: boolean, spawn: number) {
   if (waitingFor !== game) return
   waitingFor = -1
   if (!ok) {
@@ -126,6 +128,7 @@ export function onEntered(game: number, ok: boolean) {
     return
   }
   // The arena models are built on the spot: teleport once its floor and walls have loaded, or give up waiting
+  spawnSeat = spawn
   cs.game = game
   requestArena(game)
   pendingTeleport = { game, left: C.ARENA_LOAD_TIMEOUT }

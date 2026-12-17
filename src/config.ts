@@ -242,7 +242,8 @@ export const PAD_HEIGHT_RANGE = 6 // m: vertical window around the pad
 export const LOBBY_COUNTDOWN_SECONDS = 10 // Start game: shared countdown before everyone on the pad enters
 export const JOIN_COUNTDOWN_SECONDS = 3 // Join game (the game is already running): your own countdown
 export const START_GRACE_SECONDS = 5 // the server forgets a finished start countdown this long after it ends
-export const GAME_SPAWN_RADIUS = 12.5 // m from GameEnv centre, outside the cube heap, where lobby players land
+export const GAME_SPAWN_RADIUS = 12.5 // five local gaps in the baked heap, one for each seat
+export const spawnAngle = (seat: number) => seat * 2 * Math.PI / MAX_PLAYERS_PER_GAME
 export const LOBBY_LIGHTS_SPIN_SLOW = 30 // deg/s with someone on the pad
 export const LOBBY_LIGHTS_SPIN_FAST = 540 // deg/s at the end of the countdown
 export const LOBBY_LIGHTS_TALL = 1.5 // vertical stretch for the last 3 seconds

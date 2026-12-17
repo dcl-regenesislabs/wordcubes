@@ -42,7 +42,7 @@ export const room = registerMessages({
   }),
   // positions of the cubes that moved (plus a few at rest, in turn); s = the latest cubeState sequence number
   cubeMoves: Schemas.Map({ g: Schemas.Int, s: Schemas.Int, o: Schemas.Vector3, d: Schemas.Array(Schemas.Short) }),
-  entered: Schemas.Map({ game: Schemas.Int, ok: Schemas.Int }), // answer to enter: 1 seat granted, 0 game full
+  entered: Schemas.Map({ game: Schemas.Int, ok: Schemas.Int, spawn: Schemas.Int }), // answer to enter: 1 seat granted, 0 game full
   eject: Schemas.Map({ n: Schemas.Int }), // you stand in an arena without a seat: go back to the lobby
   // text: English; key + args (JSON): the same message for the client to show in its language (server/say.ts)
   toast: Schemas.Map({ text: Schemas.String, kind: Schemas.Optional(Schemas.String), key: Schemas.Optional(Schemas.String), args: Schemas.Optional(Schemas.String) }),

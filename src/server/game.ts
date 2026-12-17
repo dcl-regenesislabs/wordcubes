@@ -72,7 +72,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   let active = false // false: nobody is playing, no cubes exist, the state shows an idle game
   let emptyFor = 0
   // Seats: who may play here. Granted at the pad ('enter'), kept while the player is in the arena.
-  const seats = new Map<string, { until: number; arrived: boolean; outside: number }>()
+  const seats = new Map<string, { until: number; arrived: boolean; outside: number; spawn: number }>()
   const noShow = new Map<string, number>() // address -> clock time a seat they never came to expired
   let answer = ''
   let slots: (SCube | null)[] = []
@@ -282,25 +282,18 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     return cube
   }
 
-  // A new pile is created at once, already at rest: its cubes take the spots of a ready-made heap (heaps.ts), so no
-  // physics runs for it. Opening cubes have no drop timestamp: the shot has its own unrelated props.
-  function startPile(letters: { letter: string; breakReward: boolean }[]) {
+  // New entrants request a full snapshot. Existing players need the new resting poses during the replay.
+  function startPile(letters: { letter: string; breakReward: boolean }[], animation: 'opening' | 'replay' | 'drop' = 'drop') {
     const o = envOrigin(index)
     const spots = takeHeap()
-    const state = GameState.get(stateEntity)
-    const opening = round === 1 && Number(state.startAt) > 0 && !Number(state.introUntil)
-    const born = opening ? 0 : Date.now()
-    if (opening) {
-      const start = Math.max(Date.now(), Number(state.startAt))
-      GameState.getMutable(stateEntity).introUntil = start + Math.ceil(C.INTRO_SECONDS * 1000)
-    }
+    const born = animation === 'drop' ? Date.now() : 0
     letters.forEach(({ letter, breakReward }, i) => {
       const spot = spots[i]
       const body = addBody(world, o.x + spot.x, o.y + spot.y, o.z + spot.z)
       body.yaw = spot.yaw
       body.asleep = true
       // Each entrant requests a full snapshot. Avoid sending the same pile as a delta before that.
-      createCube(letter, body, breakReward, born, !opening)
+      createCube(letter, body, breakReward, born, animation !== 'opening')
     })
   }
 
@@ -351,12 +344,17 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     participants.clear()
     wildcardUsed = false
     freezeLeft = 0
-    GameState.getMutable(stateEntity).builders = 0
-    GameState.getMutable(stateEntity).frozen = 0
+    const g = GameState.getMutable(stateEntity)
+    // The winning builders remain on the result through the vote. Timeouts and item rerolls keep the short drop.
+    const opening = round === 0 && Number(g.startAt) > 0
+    const replay = phase === 'vote' && g.builders > 0
+    const start = opening ? Math.max(Date.now(), Number(g.startAt)) : Date.now()
+    g.introUntil = opening || replay ? start + Math.ceil(C.INTRO_SECONDS * 1000) : 0
+    g.builders = 0
+    g.frozen = 0
     phase = 'playing'
     round++
 
-    const g = GameState.getMutable(stateEntity)
     g.question = entry.question
     g.timeLeft = timeLeft
     updateGameState()
@@ -368,7 +366,7 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
       const j = Math.floor(Math.random() * (i + 1))
       ;[letters[i], letters[j]] = [letters[j], letters[i]]
     }
-    startPile(letters.map((letter) => ({ letter, breakReward: true })))
+    startPile(letters.map((letter) => ({ letter, breakReward: true })), opening ? 'opening' : replay ? 'replay' : 'drop')
     toast(message, messageArgs)
   }
 
@@ -804,7 +802,10 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
     if (lapsed !== undefined && clock - lapsed < 2 * C.SEAT_HOLD_SECONDS) return false
     noShow.delete(addr)
     if (seats.size >= C.MAX_PLAYERS_PER_GAME) return false
-    seats.set(addr, { until: clock + C.SEAT_HOLD_SECONDS, arrived: false, outside: 0 })
+    const occupied = new Set(Array.from(seats.values(), seat => seat.spawn))
+    let spawn = 0
+    while (occupied.has(spawn)) spawn++
+    seats.set(addr, { spawn, until: clock + C.SEAT_HOLD_SECONDS, arrived: false, outside: 0 })
     emptyFor = 0
     activate()
     return true
@@ -872,7 +873,8 @@ export function createGame(index: number, stateEntity: Entity, host: GameHost) {
   function tick(dt: number) {
     const intro = active && openingShot()
     tickGame(dt, intro)
-    if (!intro) net.flush(dt)
+    // The vote can end inside tickGame. Send the replacement pile immediately, without movement packets.
+    if (!intro) net.flush(dt, active && openingShot())
   }
 
   function openingShot() {

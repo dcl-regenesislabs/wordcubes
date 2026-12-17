@@ -13,6 +13,13 @@ const { IntroPile } = loadTs('src/client/introPile.ts', {
 function bake() {
   for (let attempt = 0; attempt < 30; attempt++) {
     const pile = new IntroPile(0, 'bake')
+    // Reserve individual arrival spots, leaving the rest of the perimeter available to the scatter.
+    pile.world.params.pusherRadius += 0.2
+    physics.setPushers(pile.world, Array.from({ length: config.MAX_PLAYERS_PER_GAME }, (_, seat) => ({
+      x: Math.cos(config.spawnAngle(seat)) * config.GAME_SPAWN_RADIUS,
+      z: Math.sin(config.spawnAngle(seat)) * config.GAME_SPAWN_RADIUS,
+      y: config.FLOOR_Y, vx: 0, vz: 0
+    })))
     for (let i = 0; i < 360; i++) pile.advance(1 / 30)
     const bodies = pile.world.bodies
     if (bodies.length !== config.CUBES_PER_ROUND || bodies.some(b => !b.asleep)) continue

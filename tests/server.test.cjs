@@ -277,10 +277,22 @@ test('a complete winning round awards the vote bonus only to actual contributors
   assert.equal(game().phase, 'vote')
   h.send('vote', { choice: 1 })
   h.send('vote', { choice: 1 }, 'bob')
+  const before = h.sent.length
+  const voteEnded = Date.now()
   h.systems.get('word-cubes-server')(0.1)
   assert.equal(game().phase, 'playing')
   assert.equal(game().round, 2)
   assert.equal(game().difficulty, 2)
+  assert.ok(Number(game().introUntil) >= voteEnded + h.config.INTRO_SECONDS * 1000)
+  const replacement = h.sent.slice(before).filter(m => m.name === 'cubeState')
+  assert.equal(replacement.length, 1, 'seated players receive the next pile during the shot')
+  assert.equal(replacement[0].data.gone.length, h.config.CUBES_PER_ROUND)
+  assert.equal(replacement[0].data.d.length, h.config.CUBES_PER_ROUND * loadTs('src/shared/cubenet.ts').STATE_FIELDS)
+  assert.equal(Number(replacement[0].data.born), 0, 'no second drop after the camera returns')
+  const timer = game().timeLeft
+  h.systems.get('word-cubes-server')(2)
+  assert.equal(game().timeLeft, timer)
+  assert.ok(!h.sent.slice(before).some(m => m.name === 'cubeMoves'))
   assert.equal(alice.coins, h.config.COINS_PER_WORD + h.config.VOTE_BONUS_COINS)
   assert.equal(bob.coins, 0, 'voting without building the word does not earn passive coins')
 })
@@ -465,6 +477,7 @@ test('a timeout settles contributors and returns to play through voting', async 
   h.systems.get('word-cubes-server')(0.1)
   assert.equal(game().phase, 'playing')
   assert.equal(game().round, 2)
+  assert.equal(Number(game().introUntil), 0, 'timeout does not replay the win cinematic')
   assert.equal(profile.coins, h.config.VOTE_BONUS_COINS)
 })
 
@@ -474,6 +487,7 @@ test('a game holds at most MAX_PLAYERS_PER_GAME seats and a full game says no', 
   for (let i = 1; i < max; i++) h.send('enter', { game: 0 }, `p${i}`) // alice already sits, so max-1 more fit
   const answers = h.sent.filter(m => m.name === 'entered')
   assert.equal(answers.length, max)
+  assert.equal(new Set(answers.map(m => m.data.spawn)).size, max, 'one distinct entry gap per seat')
   assert.ok(answers.every(m => m.data.ok === 1), 'the first MAX players all get a seat')
   h.send('enter', { game: 0 }, 'late')
   const last = h.sent.filter(m => m.name === 'entered').pop()
@@ -555,9 +569,16 @@ test('turned and mirrored heaps stay inside the arena, off the platform and with
   for (let n = 0; n < 8; n++) {
     const spots = heaps.takeHeap()
     assert.equal(spots.length, config.CUBES_PER_ROUND)
+    const outer = spots.filter(p => Math.hypot(p.x, p.z) > config.GAME_SPAWN_RADIUS)
+    assert.ok(outer.length >= 30, 'the outer corridor is broken up')
+    for (let i = 0; i < config.MAX_PLAYERS_PER_GAME; i++) {
+      const x = Math.cos(config.spawnAngle(i)) * config.GAME_SPAWN_RADIUS
+      const z = Math.sin(config.spawnAngle(i)) * config.GAME_SPAWN_RADIUS
+      assert.ok(spots.every(p => Math.hypot(p.x - x, p.z - z) > config.PLAYER_RADIUS + config.CUBE_RADIUS))
+    }
     for (const p of spots) {
       const r = Math.hypot(p.x, p.z)
-      assert.ok(r + config.PLAYER_RADIUS + config.CUBE_RADIUS < config.GAME_SPAWN_RADIUS, `inside the wall (r ${r.toFixed(2)})`)
+      assert.ok(r + h * Math.SQRT2 < config.ARENA_RADIUS, `inside the wall (r ${r.toFixed(2)})`)
       assert.ok(p.y >= config.FLOOR_Y + h - 0.1, 'not under the floor')
       assert.ok(r > config.STAGE_RADIUS + h * Math.SQRT2, 'the platform stays clear, including the top layer')
     }

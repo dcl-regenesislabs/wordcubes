@@ -229,7 +229,7 @@ export function initClient() {
     cs.messageSticky = false
     showMessage(text, 3)
   })
-  room.onMessage('entered', (d) => onEntered(d.game, d.ok === 1))
+  room.onMessage('entered', (d) => onEntered(d.game, d.ok === 1, d.spawn))
   room.onMessage('eject', (d) => onEjected(d.n))
   room.onMessage('coins', (d) => {
     onCoins(d.value)

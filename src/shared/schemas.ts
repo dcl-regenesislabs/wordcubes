@@ -11,7 +11,7 @@ export const CubeData = engine.defineComponent('wc:Cube', {
   mode: Schemas.String, // 'free' | 'held' | 'flying' | 'placed'
   slot: Schemas.Int, // frame index for 'flying' / 'placed', else -1
   holder: Schemas.String, // lowercased address of the player holding / throwing it, else ''
-  // Timestamp for the short drop on rerolls and later rounds. Opening cubes are static (zero).
+  // Timestamp for the short drop on rerolls and timeouts. Cinematic rounds are static (zero).
   born: Schemas.Int64
 })
 
@@ -40,9 +40,9 @@ export const GameState = engine.defineComponent('wc:GameState', {
   hint: Schemas.String, // revealed hint letters, '' if none yet
   hintCost: Schemas.Int, // coins the next hint costs, 0 when no hints are left
   heartbeat: Schemas.Int64,
+  introUntil: Schemas.Int64, // end of the opening or post-win shot in server ms
   // Server time (ms) when the start countdown on this game's pad ends, 0 when none runs. Written once, when a player
   // presses Start game; every client counts down to it on its own clock (serverNow) and the players still on the pad then enter.
-  introUntil: Schemas.Int64, // end of the opening shot in server ms, zero outside a shared start
   startAt: Schemas.Int64
 })
 

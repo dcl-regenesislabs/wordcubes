@@ -33,7 +33,7 @@ export interface CubeSync {
   changed(cube: NetCube): void
   moved(cube: NetCube): void
   removed(id: number): void
-  flush(dt: number): void
+  flush(dt: number, stateOnly?: boolean): void
   sendFull(to: string): void
   /** DEV ONLY (NET_STATS): cube messages sent in the last second: deliveries and approximate bytes */
   sent(): { n: number; b: number }
@@ -137,7 +137,7 @@ export function createCubeSync(game: number, opts: { members: () => string[]; cu
       moved.delete(id)
       gone.push(id)
     },
-    flush(dt) {
+    flush(dt, stateOnly = false) {
       const to = opts.members()
       if (to.length === 0) {
         // nobody to tell: whoever sits down next asks for the full state
@@ -152,6 +152,7 @@ export function createCubeSync(game: number, opts: { members: () => string[]; cu
         sendState(to, list, gone.splice(0), false, 0)
         dirty.clear()
       }
+      if (stateOnly) return
       moveAcc += dt
       if (moveAcc < C.MOVE_SEND_INTERVAL) return
       moveAcc = 0

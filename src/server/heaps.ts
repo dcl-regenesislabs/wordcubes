@@ -4,7 +4,8 @@ import * as C from '../config'
 import { heapLayout } from './heapLayout'
 
 export function takeHeap() {
-  const turn = Math.random() * 2 * Math.PI
+  // Whole seat increments keep the five small arrival gaps aligned after rotation and reflection.
+  const turn = C.spawnAngle(Math.floor(Math.random() * C.MAX_PLAYERS_PER_GAME))
   const c = Math.cos(turn)
   const s = Math.sin(turn)
   const mirror = Math.random() < 0.5 ? -1 : 1
